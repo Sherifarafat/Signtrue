@@ -49,7 +49,19 @@ export default function App() {
       const raw = localStorage.getItem(STORAGE_KEY);
       if (raw) {
         const parsed = JSON.parse(raw);
-        if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        if (Array.isArray(parsed) && parsed.length > 0) {
+          return parsed.map((item) => ({
+            ...DEFAULT_SIGNATURE,
+            ...item,
+            showVerifiedBadge:
+              typeof item.showVerifiedBadge === 'boolean'
+                ? item.showVerifiedBadge
+                : DEFAULT_SIGNATURE.showVerifiedBadge,
+            customLinks: Array.isArray(item.customLinks)
+              ? item.customLinks
+              : DEFAULT_SIGNATURE.customLinks,
+          }));
+        }
       }
     } catch {
       // Fallback to defaults

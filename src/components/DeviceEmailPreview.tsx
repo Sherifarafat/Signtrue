@@ -29,6 +29,7 @@ interface DeviceEmailPreviewProps {
   savedOk?: boolean;
   onCopyForMail?: () => void;
   copiedMailOk?: boolean;
+  showToolbar?: boolean;
 }
 
 const GmailLogo = () => (
@@ -95,6 +96,7 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
   savedOk = false,
   onCopyForMail,
   copiedMailOk = false,
+  showToolbar = true,
 }) => {
   const [client, setClient] = useState<PreviewClient>('gmail');
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
@@ -186,6 +188,7 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
   return (
     <div className="flex w-full flex-col items-center">
       {/* ==================== FLOATING TOP PILLS ==================== */}
+      {showToolbar && (
       <div className="mb-7 flex flex-wrap items-center justify-center gap-3">
         {/* Email Client Dropdown Pill */}
         <div className="relative">
@@ -311,6 +314,7 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
           </button>
         )}
       </div>
+      )}
 
       {/* ==================== 3/4 PHOTOREALISTIC IPHONE 16 PRO TITANIUM MOCKUP ==================== */}
       {device === 'phone' ? (

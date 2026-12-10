@@ -42,6 +42,13 @@ export interface SocialLink {
   enabled: boolean;
 }
 
+export interface CustomLink {
+  id: string;
+  label: string;
+  url: string;
+  enabled: boolean;
+}
+
 export interface SignatureConfig {
   id: string;
   name: string;
@@ -55,6 +62,7 @@ export interface SignatureConfig {
   phone: string;
   website: string;
   location: string;
+  showVerifiedBadge: boolean;
   // Handwritten animated sign-off
   showSignOff: boolean;
   signOffText: string;
@@ -68,8 +76,9 @@ export interface SignatureConfig {
   logoText: string;
   logoUrl: string;
   logoAnimation: AvatarAnimation;
-  // Social icons
+  // Social icons & custom quick links
   socialLinks: SocialLink[];
+  customLinks: CustomLink[];
   socialAnimation: SocialAnimation;
   // CTA button & banner
   showCta: boolean;

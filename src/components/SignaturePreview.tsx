@@ -11,6 +11,8 @@ import {
   Github,
   MessageCircle,
   Sparkles,
+  BadgeCheck,
+  ExternalLink,
 } from 'lucide-react';
 import type {
   AvatarAnimation,
@@ -121,6 +123,13 @@ function getSocialBg(id: string, accent: string): string {
   }
 }
 
+function normalizeHref(rawUrl: string): string {
+  const trimmed = rawUrl.trim();
+  if (!trimmed) return '#';
+  if (/^(https?:\/\/|mailto:|tel:)/i.test(trimmed)) return trimmed;
+  return `https://${trimmed}`;
+}
+
 export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
   config,
   darkInbox = false,
@@ -130,6 +139,9 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
   clientMode = 'gmail',
 }) => {
   const enabledSocials = config.socialLinks.filter((s) => s.enabled);
+  const enabledCustomLinks = (config.customLinks ?? []).filter(
+    (l) => l.enabled && (l.label.trim().length > 0 || l.url.trim().length > 0)
+  );
   const textMain = darkInbox ? '#F8FAFC' : config.textColor;
   const textMuted = darkInbox ? '#94A3B8' : config.mutedColor;
   const cardBg = darkInbox ? '#131722' : '#FFFFFF';
@@ -200,6 +212,40 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
       </svg>
     </div>
   ) : null;
+
+  const verifiedBadgeEl = config.showVerifiedBadge ? (
+    <span
+      title="Verified"
+      className="ms-1 inline-flex shrink-0 items-center align-middle"
+    >
+      <BadgeCheck className="h-4 w-4 fill-sky-500 text-white" />
+    </span>
+  ) : null;
+
+  const customLinksEl =
+    enabledCustomLinks.length > 0 ? (
+      <div className="mt-2 flex flex-wrap items-center gap-1.5">
+        {enabledCustomLinks.map((link) => (
+          <a
+            key={link.id}
+            href={normalizeHref(link.url)}
+            target="_blank"
+            rel="noopener noreferrer"
+            className="inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[11px] font-semibold transition hover:opacity-80"
+            style={{
+              backgroundColor: `${config.accentColor}14`,
+              color: config.accentColor,
+              border: `1px solid ${config.accentColor}30`,
+            }}
+          >
+            <ExternalLink className="h-2.5 w-2.5 shrink-0" />
+            <span>
+              {link.label.trim() || link.url.replace(/^https?:\/\//i, '').replace(/\/$/, '')}
+            </span>
+          </a>
+        ))}
+      </div>
+    ) : null;
 
   const socialsEl =
     enabledSocials.length > 0 ? (
@@ -314,27 +360,29 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
         >
           <div className={`flex items-stretch ${compact ? 'gap-2.5 p-3' : 'gap-4 p-4'}`}>
             {/* Left Vertical Bordered Social Rail */}
-            {enabledSocials.length > 0 && (
+            {(enabledSocials.length > 0 || Boolean(config.website)) && (
               <div
                 className={`flex shrink-0 flex-col items-center justify-center rounded-xl border ${
-                  compact ? 'gap-2.5 px-1.5 py-2.5' : 'gap-3 px-2 py-3'
+                  compact ? 'gap-2 px-1.5 py-2' : 'gap-2.5 px-2 py-2.5'
                 }`}
                 style={{ borderColor: cardBorder, backgroundColor: railBg }}
               >
-                <a
-                  href={`https://${config.website.replace(/^https?:\/\//, '')}`}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  style={{ color: iconInk }}
-                  className="transition hover:opacity-70"
-                  title="Website"
-                >
-                  <Globe className="h-3.5 w-3.5" />
-                </a>
-                {enabledSocials.slice(0, 4).map((s, idx) => (
+                {config.website && (
+                  <a
+                    href={normalizeHref(config.website)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    style={{ color: iconInk }}
+                    className="transition hover:opacity-70"
+                    title="Website"
+                  >
+                    <Globe className="h-3.5 w-3.5" />
+                  </a>
+                )}
+                {enabledSocials.map((s, idx) => (
                   <a
                     key={`rail-${s.id}-${replayKey}`}
-                    href={s.url}
+                    href={normalizeHref(s.url)}
                     target="_blank"
                     rel="noopener noreferrer"
                     title={s.label}
@@ -371,10 +419,11 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
 
               <div className="mt-2">
                 <div
-                  className="truncate font-bold leading-snug"
+                  className="flex items-center font-bold leading-snug"
                   style={{ fontSize: compact ? '13.5px' : `${config.fontSize + 2}px`, color: textMain }}
                 >
-                  {config.fullName}
+                  <span className="truncate">{config.fullName}</span>
+                  {verifiedBadgeEl}
                 </div>
                 <div
                   className="truncate leading-snug"
@@ -401,38 +450,68 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                     {config.email}
                   </div>
                 )}
+                {config.phone && (
+                  <div
+                    className="truncate leading-snug"
+                    style={{ fontSize: compact ? '11px' : `${config.fontSize - 1}px`, color: textMuted }}
+                  >
+                    {config.phone}
+                  </div>
+                )}
               </div>
+
+              {customLinksEl}
             </div>
 
-            {/* Right Animated Showcase Visual Tile */}
-            <div className="flex shrink-0 items-center">
-              <div
-                className={`relative flex flex-col justify-between overflow-hidden rounded-2xl p-2 shadow-sm ${
-                  compact ? 'h-[98px] w-[98px]' : 'h-32 w-32'
-                } ${getAvatarAnimClass(config.logoAnimation)}`}
-                style={{
-                  background: `radial-gradient(circle at 25% 18%, ${config.accentColor}, #141724 72%)`,
-                }}
-              >
-                <div className="grid h-full w-full grid-cols-2 gap-1.5 rounded-lg bg-black/45 p-1.5 backdrop-blur-xs">
+            {/* Right Animated Showcase Visual Tile / Uploaded Company Logo */}
+            {config.showLogo && (
+              <div className="flex shrink-0 items-center">
+                {config.logoUrl ? (
                   <div
-                    className="flex flex-col justify-end rounded-md p-1.5"
+                    className={`relative flex items-center justify-center overflow-hidden rounded-2xl border p-3 shadow-xs ${
+                      compact ? 'h-[98px] w-[98px]' : 'h-32 w-32'
+                    } ${getAvatarAnimClass(config.logoAnimation)}`}
                     style={{
-                      background: `radial-gradient(ellipse at 50% 0%, #D8B4FE 0%, ${config.accentColor} 55%, #09090F 100%)`,
+                      borderColor: cardBorder,
+                      backgroundColor: darkInbox ? '#181A22' : '#F8FAFC',
                     }}
                   >
-                    <div className="h-1 w-full rounded-full bg-white/90" />
-                    <div className="mt-1 h-1 w-2/3 rounded-full bg-white/35" />
+                    <img
+                      src={config.logoUrl}
+                      alt={config.company || config.logoText || 'Company Logo'}
+                      className="max-h-full max-w-full object-contain"
+                    />
                   </div>
-                  <div className="flex flex-col justify-center gap-1 rounded-md bg-[#0B0C12] p-1.5">
-                    <div className="h-1 w-3/4 rounded-full bg-white/70" />
-                    <div className="h-1 w-full rounded-full bg-white/20" />
-                    <div className="h-1 w-full rounded-full bg-white/20" />
-                    <div className="mt-1 h-1.5 w-full rounded-sm bg-white" />
+                ) : (
+                  <div
+                    className={`relative flex flex-col justify-between overflow-hidden rounded-2xl p-2 shadow-sm ${
+                      compact ? 'h-[98px] w-[98px]' : 'h-32 w-32'
+                    } ${getAvatarAnimClass(config.logoAnimation)}`}
+                    style={{
+                      background: `radial-gradient(circle at 25% 18%, ${config.accentColor}, #141724 72%)`,
+                    }}
+                  >
+                    <div className="grid h-full w-full grid-cols-2 gap-1.5 rounded-lg bg-black/45 p-1.5 backdrop-blur-xs">
+                      <div
+                        className="flex flex-col justify-end rounded-md p-1.5"
+                        style={{
+                          background: `radial-gradient(ellipse at 50% 0%, #D8B4FE 0%, ${config.accentColor} 55%, #09090F 100%)`,
+                        }}
+                      >
+                        <div className="h-1 w-full rounded-full bg-white/90" />
+                        <div className="mt-1 h-1 w-2/3 rounded-full bg-white/35" />
+                      </div>
+                      <div className="flex flex-col justify-center gap-1 rounded-md bg-[#0B0C12] p-1.5">
+                        <div className="h-1 w-3/4 rounded-full bg-white/70" />
+                        <div className="h-1 w-full rounded-full bg-white/20" />
+                        <div className="h-1 w-full rounded-full bg-white/20" />
+                        <div className="mt-1 h-1.5 w-full rounded-sm bg-white" />
+                      </div>
+                    </div>
                   </div>
-                </div>
+                )}
               </div>
-            </div>
+            )}
           </div>
 
           {/* Sent with Custom Esignature Verified Footer */}
@@ -471,10 +550,11 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <div>
                   <div
-                    className="font-extrabold tracking-tight"
+                    className="flex items-center font-extrabold tracking-tight"
                     style={{ fontSize: `${config.fontSize + 4}px`, color: textMain }}
                   >
-                    {config.fullName}
+                    <span>{config.fullName}</span>
+                    {verifiedBadgeEl}
                   </div>
                   <div
                     className="font-semibold"
@@ -489,6 +569,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                 {logoBadgeEl}
               </div>
               {contactLines}
+              {customLinksEl}
               <div className="flex flex-wrap items-center justify-between gap-2">
                 {socialsEl}
                 {ctaEl}
@@ -509,14 +590,15 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-baseline gap-2">
                 <span
-                  className="font-bold tracking-tight"
+                  className="inline-flex items-center font-bold tracking-tight"
                   style={{
                     fontSize: `${config.fontSize + 5}px`,
                     color: textMain,
                     fontFamily: "'Playfair Display', Georgia, serif",
                   }}
                 >
-                  {config.fullName}
+                  <span>{config.fullName}</span>
+                  {verifiedBadgeEl}
                 </span>
                 <span
                   className="text-xs font-medium uppercase tracking-widest"
@@ -536,6 +618,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                 {config.department ? ` — ${config.department}` : ''}
               </div>
               {contactLines}
+              {customLinksEl}
               {socialsEl}
               {ctaEl}
             </div>
@@ -562,10 +645,11 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
             </div>
             <div className="flex flex-col justify-center">
               <div
-                className="font-extrabold"
+                className="flex items-center font-extrabold"
                 style={{ fontSize: `${config.fontSize + 4}px`, color: textMain }}
               >
-                {config.fullName}
+                <span>{config.fullName}</span>
+                {verifiedBadgeEl}
               </div>
               <div
                 className="font-semibold"
@@ -574,6 +658,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                 {config.jobTitle} · {config.company}
               </div>
               {contactLines}
+              {customLinksEl}
               {socialsEl}
               {ctaEl}
             </div>
@@ -592,10 +677,11 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className="font-extrabold"
+                  className="inline-flex items-center font-extrabold"
                   style={{ fontSize: `${config.fontSize + 4}px`, color: textMain }}
                 >
-                  {config.fullName}
+                  <span>{config.fullName}</span>
+                  {verifiedBadgeEl}
                 </span>
                 {logoBadgeEl}
               </div>
@@ -606,6 +692,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                 {config.jobTitle} at <strong style={{ color: textMain }}>{config.company}</strong>
               </div>
               {contactLines}
+              {customLinksEl}
               <div className="flex flex-wrap items-center gap-3">
                 {socialsEl}
                 {ctaEl}
@@ -629,10 +716,11 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-center gap-2">
                 <span
-                  className="font-bold"
+                  className="inline-flex items-center font-bold"
                   style={{ fontSize: `${config.fontSize + 2}px`, color: textMain }}
                 >
-                  {config.fullName}
+                  <span>{config.fullName}</span>
+                  {verifiedBadgeEl}
                 </span>
                 <span
                   className="rounded-full px-2 py-0.5 text-[10px] font-bold text-white"
@@ -643,9 +731,20 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
               </div>
               <div className="mt-1 flex flex-wrap items-center gap-x-2.5 text-xs" style={{ color: textMuted }}>
                 <span>{config.email}</span>
-                <span>•</span>
-                <span style={{ color: config.accentColor, fontWeight: 600 }}>{config.website}</span>
+                {config.phone && (
+                  <>
+                    <span>•</span>
+                    <span>{config.phone}</span>
+                  </>
+                )}
+                {config.website && (
+                  <>
+                    <span>•</span>
+                    <span style={{ color: config.accentColor, fontWeight: 600 }}>{config.website}</span>
+                  </>
+                )}
               </div>
+              {customLinksEl}
               {socialsEl}
             </div>
           </div>
@@ -675,10 +774,11 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
             <div className="flex flex-wrap items-center justify-between gap-2">
               <div>
                 <div
-                  className="font-extrabold tracking-tight"
+                  className="flex items-center font-extrabold tracking-tight"
                   style={{ fontSize: `${config.fontSize + 4}px`, color: textMain }}
                 >
-                  {config.fullName}
+                  <span>{config.fullName}</span>
+                  {verifiedBadgeEl}
                 </div>
                 <div
                   className="mt-0.5 font-semibold"
@@ -698,6 +798,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
               </div>
             )}
             {contactLines}
+            {customLinksEl}
             {socialsEl}
             {ctaEl}
           </div>

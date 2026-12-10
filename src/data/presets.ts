@@ -137,6 +137,7 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
   phone: '+20 100 890 4421',
   website: 'ashtar.studio',
   location: 'Cairo, Egypt',
+  showVerifiedBadge: true,
   showSignOff: false,
   signOffText: 'Warm regards, Sherif',
   showAvatar: true,
@@ -157,6 +158,10 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
     { id: 'github', label: 'GitHub', url: 'https://github.com', enabled: false },
     { id: 'behance', label: 'Behance', url: 'https://behance.net', enabled: false },
     { id: 'whatsapp', label: 'WhatsApp', url: 'https://wa.me/14158904421', enabled: false },
+  ],
+  customLinks: [
+    { id: 'custom-portfolio', label: 'Portfolio', url: 'https://ashtar.studio', enabled: true },
+    { id: 'custom-meeting', label: 'Book a Meeting', url: 'https://cal.com', enabled: false },
   ],
   socialAnimation: 'wave',
   showCta: true,

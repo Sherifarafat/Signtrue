@@ -26,6 +26,7 @@ import type {
 } from '../types/signature';
 import { CURATED_AVATARS, TEMPLATE_CATALOG } from '../data/presets';
 import { DeviceEmailPreview } from './DeviceEmailPreview';
+import { InfoDataPanel } from './InfoDataPanel';
 import {
   copyRichSignatureToClipboard,
   generateEmailSignatureHtml,
@@ -442,17 +443,15 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
           <h1 className="text-lg font-bold tracking-tight sm:text-xl">{activeTitle}</h1>
 
           <div className="flex items-center gap-2">
-            {section === 'layout' && (
-              <button
-                type="button"
-                onClick={() => setReplayKey((k) => k + 1)}
-                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${pillSurface}`}
-                title="Replay animation"
-              >
-                <RotateCcw className="h-3.5 w-3.5" />
-                <span className="hidden md:inline">{isAr ? 'إعادة' : 'Replay'}</span>
-              </button>
-            )}
+            <button
+              type="button"
+              onClick={() => setReplayKey((k) => k + 1)}
+              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${pillSurface}`}
+              title="Replay animation"
+            >
+              <RotateCcw className="h-3.5 w-3.5" />
+              <span className="hidden md:inline">{isAr ? 'إعادة' : 'Replay'}</span>
+            </button>
 
             <button
               onClick={() => setTheme(isDark ? 'light' : 'dark')}
@@ -568,8 +567,31 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
             </aside>
           </div>
         ) : (
-          /* INFO & DATA — Clean Edge-to-Edge Empty Canvas */
-          <main className="flex-1 overflow-y-auto p-6" />
+          /* INFO & DATA — Two-Part Editor (Left) + Live Preview (Right) */
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            <main className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8 lg:w-[56%] lg:flex-none">
+              <InfoDataPanel
+                config={activeConfig}
+                setConfig={setActiveConfig}
+                isDark={isDark}
+                isAr={isAr}
+              />
+            </main>
+
+            <section
+              className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-start overflow-y-auto border-t px-5 py-7 sm:px-8 lg:w-[44%] lg:flex-none lg:border-s lg:border-t-0 ${borderLine} ${
+                isDark ? 'bg-[#121317] bg-studio-dots-dark' : 'bg-[#FAFAFC] bg-studio-dots'
+              }`}
+            >
+              <DeviceEmailPreview
+                config={activeConfig}
+                isDark={isDark}
+                replayKey={replayKey}
+                isAr={isAr}
+                showToolbar={false}
+              />
+            </section>
+          </div>
         )}
       </div>
 
