@@ -1,0 +1,362 @@
+@import "tailwindcss";
+
+@layer base {
+  :root {
+    --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
+    --font-arabic: 'Cairo', 'Plus Jakarta Sans', sans-serif;
+    --font-serif: 'Playfair Display', Georgia, serif;
+    --font-script: 'Caveat', cursive;
+  }
+
+  html {
+    scroll-behavior: smooth;
+  }
+
+  body {
+    font-family: var(--font-sans);
+    background-color: #FAFAFB;
+    color: #0B0D12;
+  }
+
+  [dir="rtl"] body,
+  [dir="rtl"] {
+    font-family: var(--font-arabic);
+  }
+}
+
+/* ================================
+   SIGNATURE ANIMATION KEYFRAMES
+   ================================ */
+
+@keyframes sigFloat {
+  0%, 100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes sigPulseGlow {
+  0%, 100% {
+    box-shadow: 0 0 0 0 var(--sig-accent-glow, rgba(79, 70, 229, 0.45));
+    transform: scale(1);
+  }
+  50% {
+    box-shadow: 0 0 0 9px rgba(79, 70, 229, 0);
+    transform: scale(1.03);
+  }
+}
+
+@keyframes sigSpinReveal {
+  0% {
+    transform: rotate(0deg) scale(1);
+  }
+  15% {
+    transform: rotate(-8deg) scale(1.05);
+  }
+  35% {
+    transform: rotate(360deg) scale(1.04);
+  }
+  50%, 100% {
+    transform: rotate(360deg) scale(1);
+  }
+}
+
+@keyframes sigShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-20deg);
+  }
+  45%, 100% {
+    transform: translateX(220%) skewX(-20deg);
+  }
+}
+
+@keyframes sigIconWave {
+  0%, 60%, 100% {
+    transform: translateY(0px);
+  }
+  30% {
+    transform: translateY(-5px);
+  }
+}
+
+@keyframes sigIconPop {
+  0%, 70%, 100% {
+    transform: scale(1);
+  }
+  35% {
+    transform: scale(1.22);
+  }
+}
+
+@keyframes sigIconGlow {
+  0%, 65%, 100% {
+    filter: drop-shadow(0 0 0px transparent);
+    opacity: 0.85;
+  }
+  30% {
+    filter: drop-shadow(0 0 7px var(--sig-accent, #4F46E5));
+    opacity: 1;
+  }
+}
+
+@keyframes sigIconSlide {
+  0% {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+  20%, 85% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes sigCtaPulse {
+  0%, 100% {
+    transform: translateY(0);
+    box-shadow: 0 4px 14px -2px var(--sig-accent-glow, rgba(79, 70, 229, 0.35));
+  }
+  50% {
+    transform: translateY(-1.5px);
+    box-shadow: 0 10px 22px -4px var(--sig-accent-glow, rgba(79, 70, 229, 0.55));
+  }
+}
+
+@keyframes sigDrawStroke {
+  0% {
+    stroke-dashoffset: 600;
+    opacity: 0.3;
+  }
+  15% {
+    opacity: 1;
+  }
+  75%, 100% {
+    stroke-dashoffset: 0;
+    opacity: 1;
+  }
+}
+
+@keyframes sigHandwriteReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.7;
+  }
+  70%, 100% {
+    clip-path: inset(0 0% 0 0);
+    opacity: 1;
+  }
+}
+
+@keyframes sigBadgePing {
+  0% {
+    transform: scale(0.95);
+    opacity: 0.9;
+  }
+  70% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(2.1);
+    opacity: 0;
+  }
+}
+
+/* Utility classes for signature animations */
+.anim-avatar-float {
+  animation: sigFloat 3.4s ease-in-out infinite;
+}
+
+.anim-avatar-pulse {
+  animation: sigPulseGlow 2.6s ease-in-out infinite;
+}
+
+.anim-avatar-spin {
+  animation: sigSpinReveal 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+}
+
+.anim-avatar-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.anim-avatar-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 60%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: sigShimmer 3.2s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.anim-icon-wave {
+  animation: sigIconWave 2.4s ease-in-out infinite;
+}
+
+.anim-icon-pop {
+  animation: sigIconPop 2.4s ease-in-out infinite;
+}
+
+.anim-icon-glow {
+  animation: sigIconGlow 2.6s ease-in-out infinite;
+}
+
+.anim-icon-slide {
+  animation: sigIconSlide 3.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+}
+
+.anim-cta-pulse {
+  animation: sigCtaPulse 2.8s ease-in-out infinite;
+}
+
+.anim-cta-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.anim-cta-shimmer::after {
+  content: '';
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 45%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.38) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: sigShimmer 2.9s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.anim-handwrite {
+  animation: sigHandwriteReveal 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+}
+
+.anim-stroke-draw {
+  stroke-dasharray: 600;
+  stroke-dashoffset: 600;
+  animation: sigDrawStroke 2.4s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+}
+
+.anim-live-ping {
+  animation: sigBadgePing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Subtle dot pattern background */
+.bg-studio-dots {
+  background-image: radial-gradient(rgba(15, 23, 42, 0.08) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+.bg-studio-dots-dark {
+  background-image: radial-gradient(rgba(255, 255, 255, 0.09) 1px, transparent 1px);
+  background-size: 20px 20px;
+}
+
+/* ================================
+   AUTH AURORA GRADIENT PANELS
+   ================================ */
+
+.auth-aurora-dark {
+  background-color: #05020a;
+  background-image:
+    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(236, 214, 255, 0.96) 0%, rgba(168, 85, 247, 0.88) 28%, rgba(107, 33, 168, 0.72) 52%, rgba(24, 6, 46, 0.92) 76%, #040208 100%),
+    radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.55) 0%, transparent 45%),
+    radial-gradient(circle at 85% 12%, rgba(245, 224, 255, 0.55) 0%, transparent 45%);
+}
+
+.auth-aurora-light {
+  background-color: #f6f2ff;
+  background-image:
+    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(124, 58, 237, 0.88) 0%, rgba(168, 85, 247, 0.58) 32%, rgba(216, 180, 254, 0.45) 56%, rgba(245, 240, 255, 0.92) 82%, #ffffff 100%),
+    radial-gradient(circle at 15% 8%, rgba(139, 92, 246, 0.35) 0%, transparent 45%),
+    radial-gradient(circle at 85% 10%, rgba(192, 132, 252, 0.35) 0%, transparent 45%);
+}
+
+@keyframes authFieldShake {
+  0%, 100% { transform: translateX(0); }
+  20% { transform: translateX(-4px); }
+  40% { transform: translateX(4px); }
+  60% { transform: translateX(-3px); }
+  80% { transform: translateX(2px); }
+}
+
+@keyframes authAlertEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(-4px) scale(0.98);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+.anim-field-shake {
+  animation: authFieldShake 0.34s cubic-bezier(0.36, 0.07, 0.19, 0.97) both;
+}
+
+.anim-alert-enter {
+  animation: authAlertEnter 0.22s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* ================================
+   DASHBOARD GLOWING NAV & AI CTA
+   ================================ */
+
+.dash-nav-active-dark {
+  background-color: #1c1d22;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.dash-nav-active-light {
+  background-color: #eaecf2;
+  border: 1px solid rgba(15, 23, 42, 0.08);
+}
+
+.dash-pro-btn {
+  background: linear-gradient(135deg, #5a48ff 0%, #4b39ef 50%, #6d4aff 100%);
+  box-shadow:
+    0 6px 24px -4px rgba(91, 70, 255, 0.65),
+    inset 0 1px 0 rgba(255, 255, 255, 0.28);
+}
+
+.dash-pro-btn:hover {
+  background: linear-gradient(135deg, #6958ff 0%, #5846f7 50%, #7d5cff 100%);
+  box-shadow:
+    0 8px 28px -2px rgba(109, 74, 255, 0.8),
+    inset 0 1px 0 rgba(255, 255, 255, 0.35);
+}
+
+/* Custom thin scrollbars */
+::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+
+::-webkit-scrollbar-track {
+  background: transparent;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.45);
+  border-radius: 9999px;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: rgba(100, 116, 139, 0.7);
+}

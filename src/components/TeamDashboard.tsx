@@ -1,0 +1,758 @@
+import React, { useState } from 'react';
+import {
+  LayoutGrid,
+  FileSpreadsheet,
+  PanelLeftClose,
+  PanelLeftOpen,
+  Sparkles,
+  ChevronsUpDown,
+  Sun,
+  Moon,
+  LogOut,
+  RotateCcw,
+  Check,
+  Copy,
+  Code2,
+  Download,
+  X,
+  CheckCircle2,
+} from 'lucide-react';
+import type {
+  AuthUser,
+  Language,
+  SignatureConfig,
+  TemplateId,
+  ThemeMode,
+} from '../types/signature';
+import { CURATED_AVATARS, TEMPLATE_CATALOG } from '../data/presets';
+import { DeviceEmailPreview } from './DeviceEmailPreview';
+import {
+  copyRichSignatureToClipboard,
+  generateEmailSignatureHtml,
+  triggerFileDownload,
+} from '../utils/htmlGenerator';
+
+interface TeamDashboardProps {
+  lang: Language;
+  setLang: (l: Language) => void;
+  theme: ThemeMode;
+  setTheme: (t: ThemeMode) => void;
+  user: AuthUser | null;
+  signatures: SignatureConfig[];
+  activeConfig: SignatureConfig;
+  setActiveConfig: React.Dispatch<React.SetStateAction<SignatureConfig>>;
+  onSaveSignature: (sig: SignatureConfig) => void;
+  onCreateNew: () => void;
+  onDuplicateSignature: (sig: SignatureConfig) => void;
+  onDeleteSignature: (id: string) => void;
+  onToggleStatus: (id: string) => void;
+  onBackToLanding: () => void;
+  onSignOut: () => void;
+}
+
+type DashSection = 'layout' | 'info-data';
+
+const REAL_USER_AVATAR =
+  'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=85';
+
+function TemplateWireframe({
+  id,
+  accent,
+  isDark,
+}: {
+  id: TemplateId;
+  accent: string;
+  isDark: boolean;
+}) {
+  const bar = isDark ? 'bg-white/20' : 'bg-slate-300';
+  const barSoft = isDark ? 'bg-white/10' : 'bg-slate-200';
+  const boxBg = isDark ? 'bg-[#121318]' : 'bg-slate-50';
+
+  if (id === 'showcase') {
+    return (
+      <div className={`flex h-16 items-stretch gap-2 rounded-lg p-2 ${boxBg}`}>
+        <div
+          className={`flex w-4 flex-col items-center justify-center gap-1 rounded border ${
+            isDark ? 'border-white/10 bg-white/[0.04]' : 'border-slate-200 bg-white'
+          }`}
+        >
+          <span className={`h-1 w-1 rounded-full ${bar}`} />
+          <span className={`h-1 w-1 rounded-full ${bar}`} />
+          <span className={`h-1 w-1 rounded-full ${bar}`} />
+        </div>
+        <div className="flex flex-1 flex-col justify-center gap-1">
+          <span className={`h-6 w-6 rounded ${bar}`} />
+          <div className={`h-1.5 w-3/4 rounded-full ${bar}`} />
+          <div className={`h-1 w-1/2 rounded-full ${barSoft}`} />
+        </div>
+        <div
+          className="w-12 rounded-lg"
+          style={{ background: `linear-gradient(135deg, ${accent}, #0F172A)` }}
+        />
+      </div>
+    );
+  }
+
+  if (id === 'split-brand') {
+    return (
+      <div className={`grid h-16 grid-cols-[34%_1fr] gap-2 rounded-lg p-2 ${boxBg}`}>
+        <div
+          className="flex flex-col items-center justify-center rounded-md"
+          style={{ backgroundColor: `${accent}22` }}
+        >
+          <span className="h-5 w-5 rounded-full" style={{ backgroundColor: accent }} />
+        </div>
+        <div className="flex flex-col justify-center gap-1.5">
+          <div className={`h-2 w-3/4 rounded-full ${bar}`} />
+          <div className="h-1.5 w-1/2 rounded-full" style={{ backgroundColor: accent }} />
+          <div className={`h-1.5 w-5/6 rounded-full ${barSoft}`} />
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'founder-script') {
+    return (
+      <div className={`flex h-16 flex-col justify-center gap-1.5 rounded-lg p-2.5 ${boxBg}`}>
+        <div className="h-2 w-1/3 rounded-full opacity-80" style={{ backgroundColor: accent }} />
+        <div className="flex items-center gap-2">
+          <span className="h-6 w-6 shrink-0 rounded-full" style={{ backgroundColor: `${accent}44` }} />
+          <div className="flex-1 space-y-1">
+            <div className={`h-2 w-2/3 rounded-full ${bar}`} />
+            <div className={`h-1.5 w-1/2 rounded-full ${barSoft}`} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'creative-card') {
+    return (
+      <div
+        className={`flex h-16 items-center gap-2.5 rounded-lg border p-2.5 ${
+          isDark ? 'border-white/10 bg-white/[0.04]' : 'border-slate-200 bg-slate-100/80'
+        }`}
+      >
+        <span className="h-8 w-8 shrink-0 rounded-lg" style={{ backgroundColor: accent }} />
+        <div className="flex-1 space-y-1.5">
+          <div className="flex items-center justify-between">
+            <div className={`h-2 w-1/2 rounded-full ${bar}`} />
+            <span className="h-2.5 w-7 rounded-sm" style={{ backgroundColor: `${accent}55` }} />
+          </div>
+          <div className={`h-1.5 w-3/4 rounded-full ${barSoft}`} />
+          <div className="h-2 w-10 rounded-md" style={{ backgroundColor: accent }} />
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'minimal-editorial') {
+    return (
+      <div className={`flex h-16 flex-col justify-center gap-1.5 rounded-lg p-2.5 ${boxBg}`}>
+        <div className={`h-2.5 w-1/2 rounded-full ${bar}`} />
+        <div className="h-0.5 w-8 rounded-full" style={{ backgroundColor: accent }} />
+        <div className={`h-1.5 w-3/4 rounded-full ${barSoft}`} />
+      </div>
+    );
+  }
+
+  if (id === 'agency-compact') {
+    return (
+      <div className={`flex h-16 items-center justify-center rounded-lg p-2 ${boxBg}`}>
+        <div
+          className={`flex w-full items-center gap-2 rounded-full border px-2.5 py-2 ${
+            isDark ? 'border-white/10 bg-white/[0.03]' : 'border-slate-200 bg-white'
+          }`}
+        >
+          <span className="h-6 w-6 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+          <div className="flex-1 space-y-1">
+            <div className={`h-1.5 w-2/3 rounded-full ${bar}`} />
+            <div className={`h-1.5 w-1/2 rounded-full ${barSoft}`} />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  // Executive default
+  return (
+    <div className={`flex h-16 items-center gap-2.5 rounded-lg p-2.5 ${boxBg}`}>
+      <span className="h-8 w-8 shrink-0 rounded-full" style={{ backgroundColor: `${accent}40` }} />
+      <div className="h-9 w-0.5 shrink-0 rounded-full" style={{ backgroundColor: accent }} />
+      <div className="flex-1 space-y-1.5">
+        <div className={`h-2 w-2/3 rounded-full ${bar}`} />
+        <div className="h-1.5 w-1/2 rounded-full opacity-80" style={{ backgroundColor: accent }} />
+        <div className={`h-1.5 w-4/5 rounded-full ${barSoft}`} />
+      </div>
+    </div>
+  );
+}
+
+export const TeamDashboard: React.FC<TeamDashboardProps> = ({
+  lang,
+  theme,
+  setTheme,
+  user,
+  activeConfig,
+  setActiveConfig,
+  onSaveSignature,
+  onBackToLanding,
+  onSignOut,
+}) => {
+  const isDark = theme === 'dark';
+  const isAr = lang === 'ar';
+
+  const [section, setSection] = useState<DashSection>('layout');
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
+  const [profileMenuOpen, setProfileMenuOpen] = useState(false);
+  const [avatarSrc, setAvatarSrc] = useState(REAL_USER_AVATAR);
+
+  // Layout Preview replay key
+  const [replayKey, setReplayKey] = useState(0);
+
+  // Save & Copy-to-Mail states
+  const [savedOk, setSavedOk] = useState(false);
+  const [copiedMailOk, setCopiedMailOk] = useState(false);
+  const [copiedRawHtml, setCopiedRawHtml] = useState(false);
+  const [mailModalOpen, setMailModalOpen] = useState(false);
+  const [mailGuideTab, setMailGuideTab] = useState<'gmail' | 'apple' | 'outlook'>('gmail');
+  const [toast, setToast] = useState<string | null>(null);
+
+  const showToast = (msg: string) => {
+    setToast(msg);
+    setTimeout(() => setToast(null), 3000);
+  };
+
+  const handleSave = () => {
+    onSaveSignature({
+      ...activeConfig,
+      status: 'active',
+      updatedAt: isAr ? 'الآن' : 'Just now',
+    });
+    setSavedOk(true);
+    showToast(isAr ? 'تم حفظ التوقيع بنجاح!' : 'Signature saved successfully!');
+    setTimeout(() => setSavedOk(false), 2200);
+  };
+
+  const handleCopyForMail = async () => {
+    const html = generateEmailSignatureHtml(activeConfig);
+    await copyRichSignatureToClipboard(html);
+    setCopiedMailOk(true);
+    setMailModalOpen(true);
+    setTimeout(() => setCopiedMailOk(false), 2600);
+  };
+
+  const handleCopyRawCode = async () => {
+    const html = generateEmailSignatureHtml(activeConfig);
+    await navigator.clipboard.writeText(html);
+    setCopiedRawHtml(true);
+    setTimeout(() => setCopiedRawHtml(false), 2200);
+  };
+
+  const handleDownloadHtml = () => {
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${activeConfig.fullName} — Email Signature</title></head><body style="padding:24px;background:#ffffff;">${generateEmailSignatureHtml(activeConfig)}</body></html>`;
+    const slug = activeConfig.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'signature';
+    triggerFileDownload(html, `${slug}-esignature.html`, 'text/html;charset=utf-8');
+  };
+
+  const displayName = user
+    ? `${user.firstName} ${user.lastName ? `${user.lastName[0]}.` : ''}`.trim()
+    : 'Damir S.';
+  const displayEmail = user?.email || 'damirsch.dev@gmail.com';
+
+  const navItems: {
+    id: DashSection;
+    label: string;
+    icon: React.ComponentType<{ className?: string }>;
+  }[] = [
+    { id: 'layout', label: isAr ? 'التخطيط' : 'Layout', icon: LayoutGrid },
+    { id: 'info-data', label: isAr ? 'البيانات والمعلومات' : 'Info & Data', icon: FileSpreadsheet },
+  ];
+
+  const activeTitle =
+    navItems.find((item) => item.id === section)?.label || (isAr ? 'التخطيط' : 'Layout');
+
+  const handleSelectTemplate = (tplId: TemplateId, accent: string) => {
+    setActiveConfig((prev) => ({
+      ...prev,
+      template: tplId,
+      accentColor: accent,
+      showSignOff: tplId === 'founder-script' || tplId === 'executive',
+      showBanner: tplId === 'split-brand',
+    }));
+    setReplayKey((k) => k + 1);
+  };
+
+  const shellBg = isDark ? 'bg-[#121317] text-white' : 'bg-[#F5F6FA] text-slate-950';
+  const sidebarBg = isDark
+    ? 'bg-[#0C0D10] border-white/[0.06]'
+    : 'bg-white border-slate-200/90';
+  const borderLine = isDark ? 'border-white/[0.07]' : 'border-slate-200/90';
+  const pillSurface = isDark
+    ? 'bg-[#1A1B21] border-white/[0.08] text-zinc-200 hover:bg-[#22242C]'
+    : 'bg-white border-slate-200 text-slate-700 hover:bg-slate-50';
+  const mutedText = isDark ? 'text-[#848694]' : 'text-slate-500';
+
+  return (
+    <div className={`flex h-screen w-full overflow-hidden transition-colors duration-300 ${shellBg}`}>
+      {/* ==================== LEFT SIDEBAR ==================== */}
+      <aside
+        className={`flex h-full shrink-0 flex-col justify-between border-e transition-all duration-300 ${sidebarBg} ${
+          sidebarCollapsed ? 'w-[78px] px-2.5' : 'w-[260px] px-4'
+        } py-4`}
+      >
+        <div className="flex min-h-0 flex-1 flex-col">
+          {/* Brand Row + Collapse Button */}
+          <div className="flex items-center justify-between gap-2 px-1">
+            <button
+              onClick={onBackToLanding}
+              className="flex items-center gap-2.5 overflow-hidden text-start focus:outline-none"
+              title="Back to Landing Page"
+            >
+              <span
+                className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-full border-[2.5px] ${
+                  isDark
+                    ? 'border-white/90 bg-white/5 text-white'
+                    : 'border-slate-900 bg-slate-950 text-white'
+                }`}
+              >
+                <Sparkles className="h-3.5 w-3.5" />
+              </span>
+              {!sidebarCollapsed && (
+                <span className="truncate text-[16px] font-bold tracking-tight">
+                  CustomEsign
+                </span>
+              )}
+            </button>
+
+            <button
+              onClick={() => setSidebarCollapsed((c) => !c)}
+              className={`flex h-7 w-7 shrink-0 items-center justify-center rounded-lg border transition ${
+                isDark
+                  ? 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:text-white'
+                  : 'border-slate-200 bg-slate-50 text-slate-500 hover:text-slate-900'
+              }`}
+              title={sidebarCollapsed ? 'Expand sidebar' : 'Collapse sidebar'}
+            >
+              {sidebarCollapsed ? (
+                <PanelLeftOpen className="h-3.5 w-3.5" />
+              ) : (
+                <PanelLeftClose className="h-3.5 w-3.5" />
+              )}
+            </button>
+          </div>
+
+          {/* Sidebar Nav: Layout + Info & Data */}
+          <nav className="mt-6 space-y-1">
+            {navItems.map((item) => {
+              const Icon = item.icon;
+              const isActive = section === item.id;
+              return (
+                <button
+                  key={item.id}
+                  type="button"
+                  onClick={() => setSection(item.id)}
+                  title={sidebarCollapsed ? item.label : undefined}
+                  className={`flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-[13px] transition-colors ${
+                    isActive
+                      ? isDark
+                        ? 'dash-nav-active-dark font-semibold text-white'
+                        : 'dash-nav-active-light font-semibold text-slate-900'
+                      : isDark
+                      ? 'border border-transparent font-medium text-[#8C8E9B] hover:bg-white/[0.03] hover:text-zinc-200'
+                      : 'border border-transparent font-medium text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                  }`}
+                >
+                  <Icon
+                    className={`h-4 w-4 shrink-0 ${
+                      isActive
+                        ? isDark
+                          ? 'text-white'
+                          : 'text-slate-900'
+                        : isDark
+                        ? 'text-[#737583]'
+                        : 'text-slate-400'
+                    }`}
+                  />
+                  {!sidebarCollapsed && <span className="truncate">{item.label}</span>}
+                </button>
+              );
+            })}
+          </nav>
+        </div>
+
+        {/* Bottom User Profile Card — Log out ONLY */}
+        <div className="relative mt-4">
+          {profileMenuOpen && (
+            <div
+              className={`anim-alert-enter absolute bottom-full start-0 z-30 mb-2 w-full min-w-[180px] rounded-2xl border p-1.5 shadow-2xl ${
+                isDark
+                  ? 'border-white/10 bg-[#16171E] text-white'
+                  : 'border-slate-200 bg-white text-slate-900'
+              }`}
+            >
+              <button
+                onClick={() => {
+                  setProfileMenuOpen(false);
+                  onSignOut();
+                }}
+                className="flex w-full items-center gap-2.5 rounded-xl px-3 py-2.5 text-xs font-semibold text-rose-400 transition hover:bg-rose-500/10"
+              >
+                <LogOut className="h-3.5 w-3.5" />
+                <span>{isAr ? 'تسجيل الخروج' : 'Log out'}</span>
+              </button>
+            </div>
+          )}
+
+          <button
+            onClick={() => setProfileMenuOpen((o) => !o)}
+            className={`flex w-full items-center justify-between gap-2.5 rounded-2xl border p-2.5 transition ${
+              isDark
+                ? 'border-white/[0.08] bg-[#14151A] hover:border-white/15'
+                : 'border-slate-200 bg-slate-50 hover:bg-slate-100'
+            }`}
+          >
+            <div className="flex min-w-0 items-center gap-2.5">
+              <img
+                src={avatarSrc}
+                onError={() => setAvatarSrc(CURATED_AVATARS[1].url)}
+                alt={displayName}
+                className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15"
+              />
+              {!sidebarCollapsed && (
+                <div className="min-w-0 text-start leading-tight">
+                  <div className="truncate text-[13px] font-bold">{displayName}</div>
+                  <div className={`mt-0.5 truncate text-[11px] ${mutedText}`}>
+                    {displayEmail}
+                  </div>
+                </div>
+              )}
+            </div>
+            {!sidebarCollapsed && <ChevronsUpDown className={`h-4 w-4 shrink-0 ${mutedText}`} />}
+          </button>
+        </div>
+      </aside>
+
+      {/* ==================== EDGE-TO-EDGE WORKSPACE (NO CURVED OUTER CONTAINER) ==================== */}
+      <div className="flex min-w-0 flex-1 flex-col overflow-hidden">
+        {/* Top Flat Header Bar */}
+        <header
+          className={`flex h-16 shrink-0 items-center justify-between border-b px-6 ${borderLine}`}
+        >
+          <h1 className="text-lg font-bold tracking-tight sm:text-xl">{activeTitle}</h1>
+
+          <div className="flex items-center gap-2">
+            {section === 'layout' && (
+              <button
+                type="button"
+                onClick={() => setReplayKey((k) => k + 1)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${pillSurface}`}
+                title="Replay animation"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{isAr ? 'إعادة' : 'Replay'}</span>
+              </button>
+            )}
+
+            <button
+              onClick={() => setTheme(isDark ? 'light' : 'dark')}
+              className={`inline-flex h-9 w-9 items-center justify-center rounded-xl border transition ${pillSurface}`}
+              title="Toggle Theme"
+            >
+              {isDark ? (
+                <Sun className="h-4 w-4 text-amber-400" />
+              ) : (
+                <Moon className="h-4 w-4 text-slate-700" />
+              )}
+            </button>
+          </div>
+        </header>
+
+        {/* ==================== SECTION BODY ==================== */}
+        {section === 'layout' ? (
+          /* 70% Preview (Left) + 30% Templates (Right) */
+          <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
+            {/* LEFT 70% — LIVE DEVICE PREVIEW STAGE */}
+            <section
+              className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-start overflow-y-auto px-6 py-8 sm:px-10 lg:w-[70%] lg:flex-none ${
+                isDark ? 'bg-[#121317] bg-studio-dots-dark' : 'bg-[#FAFAFC] bg-studio-dots'
+              }`}
+            >
+              <DeviceEmailPreview
+                config={activeConfig}
+                isDark={isDark}
+                replayKey={replayKey}
+                isAr={isAr}
+                onSave={handleSave}
+                savedOk={savedOk}
+                onCopyForMail={handleCopyForMail}
+                copiedMailOk={copiedMailOk}
+              />
+            </section>
+
+            {/* RIGHT 30% — TEMPLATES SELECTOR PANEL */}
+            <aside
+              className={`flex min-h-0 w-full flex-col border-t lg:w-[30%] lg:flex-none lg:border-s lg:border-t-0 ${borderLine} ${
+                isDark ? 'bg-[#0F1014]' : 'bg-white'
+              }`}
+            >
+              <div className={`flex items-center justify-between border-b px-5 py-4 ${borderLine}`}>
+                <div>
+                  <h2 className="text-sm font-bold">
+                    {isAr ? 'القوالب' : 'Templates'}
+                  </h2>
+                  <p className={`mt-0.5 text-[11px] ${mutedText}`}>
+                    {isAr
+                      ? 'اختر القالب المناسب لمعاينته مباشرة'
+                      : 'Pick a layout to preview live'}
+                  </p>
+                </div>
+                <span
+                  className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
+                    isDark ? 'bg-white/[0.06] text-zinc-300' : 'bg-slate-100 text-slate-600'
+                  }`}
+                >
+                  {TEMPLATE_CATALOG.length}
+                </span>
+              </div>
+
+              <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                {TEMPLATE_CATALOG.map((tpl) => {
+                  const selected = activeConfig.template === tpl.id;
+                  return (
+                    <button
+                      key={tpl.id}
+                      type="button"
+                      onClick={() => handleSelectTemplate(tpl.id, tpl.accent)}
+                      className={`group w-full rounded-2xl border p-3.5 text-start transition-all ${
+                        selected
+                          ? isDark
+                            ? 'border-white/30 bg-[#1B1D24]'
+                            : 'border-slate-900 bg-slate-50 shadow-xs'
+                          : isDark
+                          ? 'border-white/[0.06] bg-[#15161B] hover:border-white/15 hover:bg-[#191B21]'
+                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+                      }`}
+                    >
+                      <TemplateWireframe id={tpl.id} accent={tpl.accent} isDark={isDark} />
+
+                      <div className="mt-3 flex items-center justify-between gap-2">
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-bold">
+                            {isAr ? tpl.nameAr : tpl.nameEn}
+                          </div>
+                          <p className={`mt-0.5 line-clamp-1 text-[11px] ${mutedText}`}>
+                            {isAr ? tpl.descAr : tpl.descEn}
+                          </p>
+                        </div>
+
+                        {selected ? (
+                          <span
+                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                              isDark ? 'bg-white text-black' : 'bg-slate-900 text-white'
+                            }`}
+                          >
+                            <Check className="h-3 w-3" />
+                          </span>
+                        ) : (
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full opacity-75"
+                            style={{ backgroundColor: tpl.accent }}
+                          />
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </aside>
+          </div>
+        ) : (
+          /* INFO & DATA — Clean Edge-to-Edge Empty Canvas */
+          <main className="flex-1 overflow-y-auto p-6" />
+        )}
+      </div>
+
+      {/* Floating Save Toast */}
+      {toast && (
+        <div className="anim-alert-enter fixed bottom-6 left-1/2 z-50 -translate-x-1/2">
+          <div
+            className={`flex items-center gap-2.5 rounded-2xl border px-4 py-3 text-xs font-semibold shadow-2xl backdrop-blur-xl ${
+              isDark
+                ? 'border-white/10 bg-[#181920]/95 text-white'
+                : 'border-slate-200 bg-white/95 text-slate-900'
+            }`}
+          >
+            <CheckCircle2 className="h-4 w-4 shrink-0 text-emerald-500" />
+            <span>{toast}</span>
+          </div>
+        </div>
+      )}
+
+      {/* ==================== ADD TO MAIL MODAL ==================== */}
+      {mailModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs">
+          <div
+            className={`anim-alert-enter w-full max-w-lg rounded-3xl border p-6 shadow-2xl ${
+              isDark
+                ? 'border-white/10 bg-[#14151B] text-white'
+                : 'border-slate-200 bg-white text-slate-950'
+            }`}
+          >
+            <div className="flex items-start justify-between gap-4">
+              <div className="flex items-center gap-2.5">
+                <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
+                  <CheckCircle2 className="h-5 w-5" />
+                </span>
+                <div>
+                  <h3 className="text-base font-bold">
+                    {isAr ? 'تم نسخ التوقيع وجاهز للصق في بريدك!' : 'Signature Copied — Ready for Your Mail!'}
+                  </h3>
+                  <p className={`text-xs ${mutedText}`}>
+                    {isAr
+                      ? 'اضغط Ctrl+V أو Cmd+V مباشرة داخل إعدادات التوقيع.'
+                      : 'Press Cmd+V / Ctrl+V directly inside your email signature settings.'}
+                  </p>
+                </div>
+              </div>
+              <button
+                onClick={() => setMailModalOpen(false)}
+                className={`rounded-xl p-1.5 transition ${
+                  isDark ? 'text-zinc-400 hover:bg-white/10' : 'text-slate-400 hover:bg-slate-100'
+                }`}
+              >
+                <X className="h-4 w-4" />
+              </button>
+            </div>
+
+            {/* Client Tabs */}
+            <div className={`mt-5 flex gap-2 border-b pb-3 ${borderLine}`}>
+              {(
+                [
+                  { id: 'gmail', label: 'Gmail' },
+                  { id: 'apple', label: 'Apple Mail' },
+                  { id: 'outlook', label: 'Outlook' },
+                ] as const
+              ).map((tab) => (
+                <button
+                  key={tab.id}
+                  onClick={() => setMailGuideTab(tab.id)}
+                  className={`rounded-xl px-3.5 py-1.5 text-xs font-bold transition ${
+                    mailGuideTab === tab.id
+                      ? isDark
+                        ? 'bg-white text-black'
+                        : 'bg-slate-900 text-white'
+                      : isDark
+                      ? 'bg-white/[0.05] text-zinc-400 hover:text-white'
+                      : 'bg-slate-100 text-slate-600 hover:bg-slate-200'
+                  }`}
+                >
+                  {tab.label}
+                </button>
+              ))}
+            </div>
+
+            {/* Quick Install Steps */}
+            <ol className="mt-4 space-y-2.5 text-xs leading-relaxed">
+              {(mailGuideTab === 'gmail'
+                ? isAr
+                  ? [
+                      'افتح Gmail ← الإعدادات (أيقونة الترس) ← عرض جميع الإعدادات.',
+                      'انزل إلى قسم Signature واضغط Create new.',
+                      'الصق التوقيع مباشرة (Cmd+V / Ctrl+V) واضغط Save Changes.',
+                    ]
+                  : [
+                      'Open Gmail → Settings (gear icon) → See all settings.',
+                      'Scroll to the Signature section and click + Create new.',
+                      'Paste directly (Cmd+V / Ctrl+V) and click Save Changes.',
+                    ]
+                : mailGuideTab === 'apple'
+                ? isAr
+                  ? [
+                      'افتح Apple Mail ← Settings ← Signatures.',
+                      'أنشئ توقيعاً جديداً وأزل علامة "Always match my default message font".',
+                      'الصق التوقيع مباشرة (Cmd+V) وأغلق النافذة للحفظ.',
+                    ]
+                  : [
+                      'Open Apple Mail → Settings → Signatures.',
+                      'Create a new signature and uncheck "Always match my default message font".',
+                      'Paste directly (Cmd+V) and close to save.',
+                    ]
+                : isAr
+                ? [
+                    'افتح Outlook ← Settings ← Mail ← Compose and reply.',
+                    'في خانة Email signature الصق التوقيع مباشرة (Cmd+V / Ctrl+V).',
+                    'اختره كتوقيع افتراضي واضغط Save.',
+                  ]
+                : [
+                    'Open Outlook → Settings → Mail → Compose and reply.',
+                    'Paste directly (Cmd+V / Ctrl+V) inside the Email signature box.',
+                    'Set as default for new messages & replies, then click Save.',
+                  ]
+              ).map((stepText, idx) => (
+                <li key={stepText} className="flex items-start gap-2.5">
+                  <span
+                    className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full text-[11px] font-bold ${
+                      isDark ? 'bg-white/10 text-white' : 'bg-slate-100 text-slate-800'
+                    }`}
+                  >
+                    {idx + 1}
+                  </span>
+                  <span className={`pt-0.5 ${isDark ? 'text-zinc-300' : 'text-slate-600'}`}>
+                    {stepText}
+                  </span>
+                </li>
+              ))}
+            </ol>
+
+            {/* Quick Copy Again / Copy Raw HTML / Download HTML */}
+            <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 border-white/[0.08]">
+              <div className="flex flex-wrap items-center gap-2">
+                <button
+                  type="button"
+                  onClick={handleCopyForMail}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
+                >
+                  <Copy className="h-3.5 w-3.5" />
+                  <span>{isAr ? 'نسخ مرة أخرى' : 'Copy Again'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleCopyRawCode}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
+                >
+                  {copiedRawHtml ? (
+                    <Check className="h-3.5 w-3.5 text-emerald-400" />
+                  ) : (
+                    <Code2 className="h-3.5 w-3.5" />
+                  )}
+                  <span>{copiedRawHtml ? (isAr ? 'تم نسخ الكود' : 'HTML Copied') : 'Copy HTML'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadHtml}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
+                >
+                  <Download className="h-3.5 w-3.5" />
+                  <span>.HTML</span>
+                </button>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => setMailModalOpen(false)}
+                className={`rounded-xl px-4 py-2 text-xs font-bold transition ${
+                  isDark
+                    ? 'bg-white text-black hover:bg-zinc-200'
+                    : 'bg-slate-900 text-white hover:bg-slate-800'
+                }`}
+              >
+                {isAr ? 'تم' : 'Done'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+    </div>
+  );
+};

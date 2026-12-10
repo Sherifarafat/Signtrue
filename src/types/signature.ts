@@ -1,0 +1,97 @@
+export type Language = 'en' | 'ar';
+
+export type AppView = 'landing' | 'studio' | 'dashboard' | 'auth';
+
+export type AuthMode = 'login' | 'signup';
+
+export type ThemeMode = 'dark' | 'light';
+
+export interface AuthUser {
+  firstName: string;
+  lastName: string;
+  email: string;
+  workspaceName?: string;
+  role?: string;
+}
+
+export type TemplateId =
+  | 'showcase'
+  | 'executive'
+  | 'creative-card'
+  | 'minimal-editorial'
+  | 'split-brand'
+  | 'founder-script'
+  | 'agency-compact';
+
+export type AvatarAnimation = 'none' | 'float' | 'pulse' | 'shimmer' | 'spin';
+
+export type SocialAnimation = 'none' | 'wave' | 'pop' | 'glow' | 'slide';
+
+export type CtaAnimation = 'none' | 'shimmer' | 'pulse';
+
+export type AvatarShape = 'circle' | 'rounded' | 'square';
+
+export type SignatureFont = 'inter' | 'jakarta' | 'playfair' | 'cairo';
+
+export type EmailClientMode = 'gmail' | 'apple' | 'outlook' | 'mobile';
+
+export interface SocialLink {
+  id: 'linkedin' | 'x' | 'instagram' | 'youtube' | 'github' | 'behance' | 'whatsapp';
+  label: string;
+  url: string;
+  enabled: boolean;
+}
+
+export interface SignatureConfig {
+  id: string;
+  name: string;
+  template: TemplateId;
+  // Personal & company details
+  fullName: string;
+  jobTitle: string;
+  company: string;
+  department: string;
+  email: string;
+  phone: string;
+  website: string;
+  location: string;
+  // Handwritten animated sign-off
+  showSignOff: boolean;
+  signOffText: string;
+  // Media & AI motion
+  showAvatar: boolean;
+  avatarUrl: string;
+  avatarSize: number; // 56 to 104
+  avatarShape: AvatarShape;
+  avatarAnimation: AvatarAnimation;
+  showLogo: boolean;
+  logoText: string;
+  logoUrl: string;
+  logoAnimation: AvatarAnimation;
+  // Social icons
+  socialLinks: SocialLink[];
+  socialAnimation: SocialAnimation;
+  // CTA button & banner
+  showCta: boolean;
+  ctaText: string;
+  ctaUrl: string;
+  ctaAnimation: CtaAnimation;
+  showBanner: boolean;
+  bannerText: string;
+  bannerSubtext: string;
+  bannerUrl: string;
+  // Styling
+  accentColor: string;
+  textColor: string;
+  mutedColor: string;
+  fontFamily: SignatureFont;
+  fontSize: number; // 12 to 15
+  showDivider: boolean;
+  showDisclaimer: boolean;
+  disclaimerText: string;
+  // Metadata for dashboard
+  status?: 'active' | 'draft';
+  updatedAt?: string;
+  views?: number;
+  clicks?: number;
+}
