@@ -1,4 +1,4 @@
-import React from 'react';
+import React, { useState } from 'react';
 import {
   User,
   Briefcase,
@@ -7,10 +7,8 @@ import {
   Building2,
   Upload,
   Trash2,
-  BadgeCheck,
   Link2,
   Plus,
-  ExternalLink,
   Linkedin,
   Instagram,
   Youtube,
@@ -19,9 +17,18 @@ import {
   Globe,
   Image as ImageIcon,
   X,
+  Palette,
+  Share2,
 } from 'lucide-react';
-import type { CustomLink, SignatureConfig, SocialLink } from '../types/signature';
-import { CURATED_AVATARS } from '../data/presets';
+import type {
+  AvatarShape,
+  CustomLink,
+  IconColorMode,
+  SignatureConfig,
+  SocialLink,
+} from '../types/signature';
+import { ACCENT_SWATCHES, CURATED_AVATARS } from '../data/presets';
+import { VerifiedBadgeIcon } from './VerifiedBadgeIcon';
 
 interface InfoDataPanelProps {
   config: SignatureConfig;
@@ -124,6 +131,7 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
   isDark,
   isAr,
 }) => {
+  const [activeTab, setActiveTab] = useState<'personal' | 'social' | 'custom'>('personal');
   const customLinks = config.customLinks ?? [];
 
   const updateField = <K extends keyof SignatureConfig>(key: K, value: SignatureConfig[K]) => {
@@ -181,6 +189,22 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
     }));
   };
 
+  const handleCustomLinkIconUpload = (
+    id: string,
+    e: React.ChangeEvent<HTMLInputElement>
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    const reader = new FileReader();
+    reader.onload = () => {
+      if (typeof reader.result === 'string') {
+        handleCustomLinkChange(id, { iconUrl: reader.result });
+      }
+    };
+    reader.readAsDataURL(file);
+    e.target.value = '';
+  };
+
   const handleDeleteCustomLink = (id: string) => {
     setConfig((prev) => ({
       ...prev,
@@ -206,10 +230,81 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
   const dividerLine = isDark ? 'border-white/[0.07]' : 'border-slate-200/80';
 
   return (
-    <div className="mx-auto max-w-3xl space-y-6 pb-8">
+    <div className="mx-auto max-w-3xl space-y-4 pb-6">
       {/* ============================================================
-          SECTION 1: PERSONAL & COMPANY INFO
+          PINNED TOP 3-TAB BAR
          ============================================================ */}
+      <div
+        className={`sticky top-0 z-20 -mx-1 rounded-2xl border p-1.5 shadow-lg backdrop-blur-xl transition-colors ${
+          isDark
+            ? 'border-white/[0.09] bg-[#13141B]/95 shadow-black/40'
+            : 'border-slate-200/90 bg-white/95 shadow-slate-900/5'
+        }`}
+      >
+        <div className="grid grid-cols-3 gap-1.5">
+          {(
+            [
+              {
+                id: 'personal' as const,
+                label: isAr ? 'البيانات والصور' : 'Personal',
+                icon: User,
+              },
+              {
+                id: 'social' as const,
+                label: isAr ? 'السوشيال' : 'Social Media',
+                icon: Share2,
+                count: enabledSocialCount,
+              },
+              {
+                id: 'custom' as const,
+                label: isAr ? 'روابط مخصصة' : 'Custom Links',
+                icon: Link2,
+                count: enabledCustomCount,
+              },
+            ] as const
+          ).map((tab) => {
+            const Icon = tab.icon;
+            const isActive = activeTab === tab.id;
+            return (
+              <button
+                key={tab.id}
+                type="button"
+                onClick={() => setActiveTab(tab.id)}
+                className={`inline-flex items-center justify-center gap-1.5 rounded-xl px-3 py-2.5 text-xs font-bold transition ${
+                  isActive
+                    ? isDark
+                      ? 'bg-[#252732] text-white shadow-xs ring-1 ring-white/10'
+                      : 'bg-slate-900 text-white shadow-xs'
+                    : isDark
+                    ? 'text-zinc-400 hover:bg-white/[0.04] hover:text-zinc-200'
+                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+                }`}
+              >
+                <Icon className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate">{tab.label}</span>
+                {'count' in tab && (
+                  <span
+                    className={`rounded-md px-1.5 py-0.5 text-[10px] font-extrabold ${
+                      isActive
+                        ? 'bg-white/15 text-white'
+                        : isDark
+                        ? 'bg-white/[0.06] text-zinc-400'
+                        : 'bg-slate-200/80 text-slate-600'
+                    }`}
+                  >
+                    {tab.count}
+                  </span>
+                )}
+              </button>
+            );
+          })}
+        </div>
+      </div>
+
+      {/* ============================================================
+          TAB 1: PERSONAL & COMPANY INFO
+         ============================================================ */}
+      {activeTab === 'personal' && (
       <section className={`overflow-hidden rounded-3xl border transition-colors ${cardSurface}`}>
         {/* Card Header */}
         <div className={`flex items-center justify-between gap-3 border-b px-5 py-4 ${dividerLine}`}>
@@ -255,7 +350,13 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
 
               <div className="mt-3 flex items-center gap-3">
                 <div
-                  className={`relative h-14 w-14 shrink-0 overflow-hidden rounded-2xl border ${
+                  className={`relative h-14 w-14 shrink-0 overflow-hidden border transition-all ${
+                    config.avatarShape === 'circle'
+                      ? 'rounded-full'
+                      : config.avatarShape === 'rounded'
+                      ? 'rounded-2xl'
+                      : 'rounded-none'
+                  } ${
                     isDark ? 'border-white/10 bg-[#1B1D26]' : 'border-slate-200 bg-white'
                   } ${!config.showAvatar ? 'opacity-40 grayscale' : ''}`}
                 >
@@ -316,6 +417,54 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                       </button>
                     ))}
                   </div>
+                </div>
+              </div>
+
+              {/* Avatar Shape Selector: Circle | Sharp Square | Curved Square */}
+              <div className={`mt-3.5 border-t pt-3 ${dividerLine}`}>
+                <div className="grid grid-cols-3 gap-1.5">
+                  {(
+                    [
+                      {
+                        id: 'circle' as AvatarShape,
+                        label: isAr ? 'دائرة' : 'Circle',
+                        radiusClass: 'rounded-full',
+                      },
+                      {
+                        id: 'square' as AvatarShape,
+                        label: isAr ? 'مربع شارب' : 'Sharp',
+                        radiusClass: 'rounded-none',
+                      },
+                      {
+                        id: 'rounded' as AvatarShape,
+                        label: isAr ? 'مربع كيرف' : 'Curved',
+                        radiusClass: 'rounded-[4px]',
+                      },
+                    ] as const
+                  ).map((sh) => {
+                    const active = config.avatarShape === sh.id;
+                    return (
+                      <button
+                        key={sh.id}
+                        type="button"
+                        onClick={() => updateField('avatarShape', sh.id)}
+                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
+                          active
+                            ? isDark
+                              ? 'border-white bg-white text-[#0B0D12]'
+                              : 'border-slate-900 bg-slate-900 text-white'
+                            : isDark
+                            ? 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
+                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
+                        }`}
+                      >
+                        <span
+                          className={`h-3 w-3 shrink-0 border-[1.75px] border-current ${sh.radiusClass}`}
+                        />
+                        <span>{sh.label}</span>
+                      </button>
+                    );
+                  })}
                 </div>
               </div>
             </div>
@@ -520,13 +669,13 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
               <span
                 className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
                   config.showVerifiedBadge
-                    ? 'bg-sky-500 text-white shadow-xs shadow-sky-500/30'
+                    ? 'bg-[#0B5CFF]/15'
                     : isDark
-                    ? 'bg-white/[0.06] text-zinc-400'
-                    : 'bg-slate-200/80 text-slate-500'
+                    ? 'bg-white/[0.06] opacity-60'
+                    : 'bg-slate-200/80 opacity-60'
                 }`}
               >
-                <BadgeCheck className="h-5 w-5" />
+                <VerifiedBadgeIcon className="h-5 w-5" />
               </span>
               <div>
                 <div className="text-xs font-bold">
@@ -549,45 +698,14 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
           </div>
         </div>
       </section>
+      )}
 
       {/* ============================================================
-          SECTION 2: QUICK LINKS (SOCIAL MEDIA + CUSTOM LINKS)
+          TAB 2: SOCIAL MEDIA LINKS
          ============================================================ */}
+      {activeTab === 'social' && (
       <section className={`overflow-hidden rounded-3xl border transition-colors ${cardSurface}`}>
-        {/* Card Header */}
-        <div className={`flex items-center justify-between gap-3 border-b px-5 py-4 ${dividerLine}`}>
-          <div className="flex items-center gap-3">
-            <span
-              className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-xs font-extrabold ${
-                isDark
-                  ? 'bg-emerald-500/15 text-emerald-300 ring-1 ring-emerald-500/25'
-                  : 'bg-emerald-50 text-emerald-600 ring-1 ring-emerald-200/80'
-              }`}
-            >
-              02
-            </span>
-            <div>
-              <h2 className="text-sm font-bold tracking-tight">
-                {isAr ? 'الروابط السريعة (سوشيال ميديا ولينك مخصص)' : 'Quick Links & Social Media'}
-              </h2>
-              <p className={`text-[11.5px] ${mutedText}`}>
-                {isAr
-                  ? 'أضف حسابات السوشيال ميديا أو روابط مخصصة وتحكم في إظهار وإخفاء كل رابط'
-                  : 'Manage social media profiles & custom links with individual on/off toggles'}
-              </p>
-            </div>
-          </div>
-
-          <span
-            className={`shrink-0 rounded-xl px-2.5 py-1 text-[11px] font-bold ${
-              isDark ? 'bg-white/[0.06] text-zinc-300' : 'bg-slate-100 text-slate-700'
-            }`}
-          >
-            {enabledSocialCount + enabledCustomCount} {isAr ? 'مفعّل' : 'active'}
-          </span>
-        </div>
-
-        <div className="space-y-6 p-5">
+        <div className="p-5">
           {/* Sub-part A: Social Media Links */}
           <div>
             <div className="mb-3 flex items-center justify-between">
@@ -599,9 +717,117 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
               </span>
             </div>
 
+            {/* Social Icon Color Mode Selector (Default Colored | Black | Custom Brand Color) */}
+            {(() => {
+              const socialMode: IconColorMode = config.socialIconStyle ?? 'brand';
+              const socialColor = config.socialIconColor ?? config.accentColor;
+              return (
+                <div className={`mb-3.5 rounded-2xl border p-3 ${subSurface}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold ${mutedText}`}>
+                      <Palette className="h-3.5 w-3.5 text-indigo-500" />
+                      <span>{isAr ? 'لون أيقونات السوشيال' : 'Icon Color Style'}</span>
+                    </span>
+
+                    <div
+                      className={`inline-flex items-center rounded-xl border p-0.5 ${
+                        isDark ? 'border-white/[0.08] bg-[#121318]' : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      {(
+                        [
+                          {
+                            id: 'brand' as IconColorMode,
+                            label: isAr ? 'ملون (الافتراضي)' : 'Default',
+                            dot: 'linear-gradient(135deg, #0A66C2, #E1306C, #22C55E)',
+                          },
+                          {
+                            id: 'black' as IconColorMode,
+                            label: isAr ? 'أسود' : 'Black',
+                            dot: '#111827',
+                          },
+                          {
+                            id: 'custom' as IconColorMode,
+                            label: isAr ? 'لون الهوية' : 'Brand Color',
+                            dot: socialColor,
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateField('socialIconStyle', opt.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                            socialMode === opt.id
+                              ? isDark
+                                ? 'bg-white text-[#0B0D12] shadow-xs'
+                                : 'bg-slate-900 text-white shadow-xs'
+                              : isDark
+                              ? 'text-zinc-400 hover:text-zinc-200'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15"
+                            style={{ background: opt.dot }}
+                          />
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {socialMode === 'custom' && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed pt-2.5 border-white/10">
+                      {ACCENT_SWATCHES.map((col) => (
+                        <button
+                          key={`soc-col-${col}`}
+                          type="button"
+                          onClick={() => updateField('socialIconColor', col)}
+                          className={`h-6 w-6 rounded-full border-2 transition ${
+                            socialColor.toLowerCase() === col.toLowerCase()
+                              ? isDark
+                                ? 'scale-110 border-white'
+                                : 'scale-110 border-slate-950'
+                              : 'border-transparent opacity-80 hover:scale-105 hover:opacity-100'
+                          }`}
+                          style={{ backgroundColor: col }}
+                          aria-label={col}
+                        />
+                      ))}
+                      <label
+                        className={`ms-auto inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                          isDark
+                            ? 'border-white/10 bg-[#121318] text-zinc-200'
+                            : 'border-slate-200 bg-white text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="color"
+                          value={socialColor}
+                          onChange={(e) => updateField('socialIconColor', e.target.value)}
+                          className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono uppercase">{socialColor}</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             <div className="space-y-2.5">
               {config.socialLinks.map((soc, idx) => {
                 const meta = renderSocialBadge(soc.id);
+                const socialMode: IconColorMode = config.socialIconStyle ?? 'brand';
+                const socialColor = config.socialIconColor ?? config.accentColor;
+                const badgeBg =
+                  socialMode === 'black'
+                    ? '#111827'
+                    : socialMode === 'custom'
+                    ? socialColor
+                    : meta.bg;
+
                 return (
                   <div
                     key={soc.id}
@@ -610,8 +836,8 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                     }`}
                   >
                     <span
-                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl shadow-xs"
-                      style={{ background: meta.bg }}
+                      className="flex h-8 w-8 shrink-0 items-center justify-center rounded-xl shadow-xs transition-colors"
+                      style={{ background: badgeBg }}
                     >
                       {meta.icon}
                     </span>
@@ -638,9 +864,17 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
               })}
             </div>
           </div>
+        </div>
+      </section>
+      )}
 
-          {/* Sub-part B: Custom Links */}
-          <div className={`border-t pt-5 ${dividerLine}`}>
+      {/* ============================================================
+          TAB 3: CUSTOM LINKS
+         ============================================================ */}
+      {activeTab === 'custom' && (
+      <section className={`overflow-hidden rounded-3xl border transition-colors ${cardSurface}`}>
+        <div className="p-5">
+          <div>
             <div className="mb-3 flex items-center justify-between gap-2">
               <div className="flex items-center gap-2">
                 <Link2 className="h-4 w-4 text-indigo-500" />
@@ -663,13 +897,112 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
               </button>
             </div>
 
+            {/* Custom Links Icon Color Mode Selector (Default Colored | Black | Custom Brand Color) */}
+            {(() => {
+              const customMode: IconColorMode = config.customLinkIconStyle ?? 'brand';
+              const customColor = config.customLinkIconColor ?? config.accentColor;
+              return (
+                <div className={`mb-3.5 rounded-2xl border p-3 ${subSurface}`}>
+                  <div className="flex flex-wrap items-center justify-between gap-2">
+                    <span className={`inline-flex items-center gap-1.5 text-[11px] font-bold ${mutedText}`}>
+                      <Palette className="h-3.5 w-3.5 text-indigo-500" />
+                      <span>{isAr ? 'لون أيقونات الروابط المخصصة' : 'Custom Link Icon Style'}</span>
+                    </span>
+
+                    <div
+                      className={`inline-flex items-center rounded-xl border p-0.5 ${
+                        isDark ? 'border-white/[0.08] bg-[#121318]' : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      {(
+                        [
+                          {
+                            id: 'brand' as IconColorMode,
+                            label: isAr ? 'ملون (الافتراضي)' : 'Default',
+                            dot: 'linear-gradient(135deg, #4F46E5, #0EA5E9, #10B981)',
+                          },
+                          {
+                            id: 'black' as IconColorMode,
+                            label: isAr ? 'أسود' : 'Black',
+                            dot: '#111827',
+                          },
+                          {
+                            id: 'custom' as IconColorMode,
+                            label: isAr ? 'لون الهوية' : 'Brand Color',
+                            dot: customColor,
+                          },
+                        ] as const
+                      ).map((opt) => (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => updateField('customLinkIconStyle', opt.id)}
+                          className={`inline-flex items-center gap-1.5 rounded-lg px-2.5 py-1 text-[11px] font-bold transition ${
+                            customMode === opt.id
+                              ? isDark
+                                ? 'bg-white text-[#0B0D12] shadow-xs'
+                                : 'bg-slate-900 text-white shadow-xs'
+                              : isDark
+                              ? 'text-zinc-400 hover:text-zinc-200'
+                              : 'text-slate-600 hover:text-slate-900'
+                          }`}
+                        >
+                          <span
+                            className="h-2.5 w-2.5 shrink-0 rounded-full ring-1 ring-black/15"
+                            style={{ background: opt.dot }}
+                          />
+                          <span>{opt.label}</span>
+                        </button>
+                      ))}
+                    </div>
+                  </div>
+
+                  {customMode === 'custom' && (
+                    <div className="mt-3 flex flex-wrap items-center gap-2 border-t border-dashed pt-2.5 border-white/10">
+                      {ACCENT_SWATCHES.map((col) => (
+                        <button
+                          key={`cl-col-${col}`}
+                          type="button"
+                          onClick={() => updateField('customLinkIconColor', col)}
+                          className={`h-6 w-6 rounded-full border-2 transition ${
+                            customColor.toLowerCase() === col.toLowerCase()
+                              ? isDark
+                                ? 'scale-110 border-white'
+                                : 'scale-110 border-slate-950'
+                              : 'border-transparent opacity-80 hover:scale-105 hover:opacity-100'
+                          }`}
+                          style={{ backgroundColor: col }}
+                          aria-label={col}
+                        />
+                      ))}
+                      <label
+                        className={`ms-auto inline-flex cursor-pointer items-center gap-1.5 rounded-lg border px-2 py-1 text-[11px] font-bold ${
+                          isDark
+                            ? 'border-white/10 bg-[#121318] text-zinc-200'
+                            : 'border-slate-200 bg-white text-slate-700'
+                        }`}
+                      >
+                        <input
+                          type="color"
+                          value={customColor}
+                          onChange={(e) => updateField('customLinkIconColor', e.target.value)}
+                          className="h-4 w-5 cursor-pointer border-0 bg-transparent p-0"
+                        />
+                        <span className="font-mono uppercase">{customColor}</span>
+                      </label>
+                    </div>
+                  )}
+                </div>
+              );
+            })()}
+
             {customLinks.length === 0 ? (
               <div
                 className={`flex flex-col items-center justify-center rounded-2xl border border-dashed px-4 py-6 text-center ${
                   isDark ? 'border-white/10 bg-white/[0.02]' : 'border-slate-300 bg-slate-50/70'
                 }`}
               >
-                <ExternalLink className={`h-5 w-5 ${mutedText}`} />
+                <Link2 className={`h-5 w-5 ${mutedText}`} />
                 <p className={`mt-2 text-xs font-medium ${mutedText}`}>
                   {isAr
                     ? 'لا توجد روابط مخصصة بعد. أضف رابط موقعك، بورتفوليو، أو حجز اجتماع.'
@@ -686,68 +1019,144 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
               </div>
             ) : (
               <div className="space-y-2.5">
-                {customLinks.map((link) => (
-                  <div
-                    key={link.id}
-                    className={`flex flex-wrap items-center gap-2.5 rounded-2xl border p-3 transition sm:flex-nowrap ${subSurface} ${
-                      !link.enabled ? 'opacity-65' : ''
-                    }`}
-                  >
-                    <span
-                      className={`flex h-8 w-8 shrink-0 items-center justify-center rounded-xl ${
-                        isDark
-                          ? 'bg-indigo-500/15 text-indigo-300'
-                          : 'bg-indigo-50 text-indigo-600'
+                {customLinks.map((link) => {
+                  const customMode: IconColorMode = config.customLinkIconStyle ?? 'brand';
+                  const customColor = config.customLinkIconColor ?? config.accentColor;
+                  const resolvedColor =
+                    customMode === 'black'
+                      ? '#111827'
+                      : customMode === 'custom'
+                      ? customColor
+                      : config.accentColor;
+
+                  return (
+                    <div
+                      key={link.id}
+                      className={`flex flex-wrap items-center gap-2.5 rounded-2xl border p-3 transition sm:flex-nowrap ${subSurface} ${
+                        !link.enabled ? 'opacity-65' : ''
                       }`}
                     >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                    </span>
+                      {/* Clickable Custom Icon Upload / Preview Slot */}
+                      <div className="relative shrink-0">
+                        <label
+                          title={
+                            isAr
+                              ? 'ارفع أيقونة مخصصة (أو اترك الافتراضية)'
+                              : 'Upload custom icon (or keep default link icon)'
+                          }
+                          className="group relative flex h-9 w-9 cursor-pointer items-center justify-center overflow-hidden rounded-xl border transition hover:scale-105"
+                          style={
+                            link.iconUrl
+                              ? {
+                                  borderColor:
+                                    customMode === 'custom'
+                                      ? `${customColor}66`
+                                      : customMode === 'black'
+                                      ? '#11182744'
+                                      : isDark
+                                      ? 'rgba(255,255,255,0.12)'
+                                      : '#E2E8F0',
+                                  backgroundColor:
+                                    customMode === 'custom'
+                                      ? `${customColor}14`
+                                      : isDark
+                                      ? '#121318'
+                                      : '#FFFFFF',
+                                }
+                              : {
+                                  borderColor: `${resolvedColor}35`,
+                                  backgroundColor:
+                                    customMode === 'black'
+                                      ? '#111827'
+                                      : `${resolvedColor}18`,
+                                  color: customMode === 'black' ? '#FFFFFF' : resolvedColor,
+                                }
+                          }
+                        >
+                          {link.iconUrl ? (
+                            <img
+                              src={link.iconUrl}
+                              alt={link.label || 'Link icon'}
+                              className="h-5 w-5 object-contain"
+                              style={
+                                customMode === 'black'
+                                  ? { filter: isDark ? 'brightness(0) invert(1)' : 'brightness(0)' }
+                                  : undefined
+                              }
+                            />
+                          ) : (
+                            <Link2 className="h-4 w-4" />
+                          )}
+                          <span className="absolute inset-0 flex items-center justify-center bg-black/55 opacity-0 transition group-hover:opacity-100">
+                            <Upload className="h-3.5 w-3.5 text-white" />
+                          </span>
+                          <input
+                            type="file"
+                            accept="image/*"
+                            onChange={(e) => handleCustomLinkIconUpload(link.id, e)}
+                            className="hidden"
+                          />
+                        </label>
 
-                    <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[145px_1fr]">
-                      <input
-                        type="text"
-                        value={link.label}
-                        onChange={(e) => handleCustomLinkChange(link.id, { label: e.target.value })}
-                        placeholder={isAr ? 'اسم الرابط (مثال: موقعي)' : 'Label (e.g. Portfolio)'}
-                        className={`w-full rounded-xl border px-3 py-1.5 text-xs font-semibold transition focus:outline-none ${inputSurface}`}
-                      />
-                      <input
-                        type="url"
-                        value={link.url}
-                        onChange={(e) => handleCustomLinkChange(link.id, { url: e.target.value })}
-                        placeholder="https://example.com"
-                        dir="ltr"
-                        className={`w-full rounded-xl border px-3 py-1.5 text-xs font-medium transition focus:outline-none ${inputSurface}`}
-                      />
-                    </div>
+                        {link.iconUrl && (
+                          <button
+                            type="button"
+                            onClick={() => handleCustomLinkChange(link.id, { iconUrl: undefined })}
+                            title={isAr ? 'إرجاع الأيقونة الافتراضية' : 'Reset to default link icon'}
+                            className="absolute -end-1.5 -top-1.5 flex h-4 w-4 items-center justify-center rounded-full bg-rose-500 text-white shadow-xs transition hover:bg-rose-600"
+                          >
+                            <X className="h-2.5 w-2.5" />
+                          </button>
+                        )}
+                      </div>
 
-                    <div className="flex shrink-0 items-center gap-2">
-                      <ToggleSwitch
-                        checked={link.enabled}
-                        onChange={(next) => handleCustomLinkChange(link.id, { enabled: next })}
-                        isDark={isDark}
-                        ariaLabel={`Toggle ${link.label || 'custom link'}`}
-                      />
-                      <button
-                        type="button"
-                        onClick={() => handleDeleteCustomLink(link.id)}
-                        title={isAr ? 'حذف الرابط' : 'Delete link'}
-                        className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
-                          isDark
-                            ? 'border-white/[0.08] text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400'
-                            : 'border-slate-200 text-slate-400 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600'
-                        }`}
-                      >
-                        <Trash2 className="h-3.5 w-3.5" />
-                      </button>
+                      <div className="grid min-w-0 flex-1 grid-cols-1 gap-2 sm:grid-cols-[135px_1fr]">
+                        <input
+                          type="text"
+                          value={link.label}
+                          onChange={(e) => handleCustomLinkChange(link.id, { label: e.target.value })}
+                          placeholder={isAr ? 'اسم الرابط (مثال: موقعي)' : 'Label (e.g. Portfolio)'}
+                          className={`w-full rounded-xl border px-3 py-1.5 text-xs font-semibold transition focus:outline-none ${inputSurface}`}
+                        />
+                        <input
+                          type="url"
+                          value={link.url}
+                          onChange={(e) => handleCustomLinkChange(link.id, { url: e.target.value })}
+                          placeholder="https://example.com"
+                          dir="ltr"
+                          className={`w-full rounded-xl border px-3 py-1.5 text-xs font-medium transition focus:outline-none ${inputSurface}`}
+                        />
+                      </div>
+
+                      <div className="flex shrink-0 items-center gap-2">
+                        <ToggleSwitch
+                          checked={link.enabled}
+                          onChange={(next) => handleCustomLinkChange(link.id, { enabled: next })}
+                          isDark={isDark}
+                          ariaLabel={`Toggle ${link.label || 'custom link'}`}
+                        />
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteCustomLink(link.id)}
+                          title={isAr ? 'حذف الرابط' : 'Delete link'}
+                          className={`flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                            isDark
+                              ? 'border-white/[0.08] text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400'
+                              : 'border-slate-200 text-slate-400 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600'
+                          }`}
+                        >
+                          <Trash2 className="h-3.5 w-3.5" />
+                        </button>
+                      </div>
                     </div>
-                  </div>
-                ))}
+                  );
+                })}
               </div>
             )}
           </div>
         </div>
       </section>
+      )}
     </div>
   );
 };

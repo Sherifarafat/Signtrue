@@ -16,6 +16,7 @@ export interface AuthUser {
 
 export type TemplateId =
   | 'showcase'
+  | 'minimal-verified'
   | 'executive'
   | 'creative-card'
   | 'minimal-editorial'
@@ -26,6 +27,8 @@ export type TemplateId =
 export type AvatarAnimation = 'none' | 'float' | 'pulse' | 'shimmer' | 'spin';
 
 export type SocialAnimation = 'none' | 'wave' | 'pop' | 'glow' | 'slide';
+
+export type IconColorMode = 'brand' | 'black' | 'custom';
 
 export type CtaAnimation = 'none' | 'shimmer' | 'pulse';
 
@@ -47,6 +50,7 @@ export interface CustomLink {
   label: string;
   url: string;
   enabled: boolean;
+  iconUrl?: string;
 }
 
 export interface SignatureConfig {
@@ -78,7 +82,11 @@ export interface SignatureConfig {
   logoAnimation: AvatarAnimation;
   // Social icons & custom quick links
   socialLinks: SocialLink[];
+  socialIconStyle?: IconColorMode;
+  socialIconColor?: string;
   customLinks: CustomLink[];
+  customLinkIconStyle?: IconColorMode;
+  customLinkIconColor?: string;
   socialAnimation: SocialAnimation;
   // CTA button & banner
   showCta: boolean;

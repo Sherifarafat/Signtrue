@@ -101,6 +101,8 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
   const [client, setClient] = useState<PreviewClient>('gmail');
   const [clientMenuOpen, setClientMenuOpen] = useState(false);
   const [device, setDevice] = useState<PreviewDevice>('phone');
+  const [localReplay, setLocalReplay] = useState(0);
+  const effectiveReplay = replayKey + localReplay;
 
   const clientMeta: Record<PreviewClient, { label: string; icon: React.ReactNode }> = {
     gmail: { label: 'Gmail', icon: <GmailLogo /> },
@@ -178,7 +180,7 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
         <SignaturePreview
           config={config}
           darkInbox={false}
-          replayKey={replayKey}
+          replayKey={effectiveReplay}
           compact={isPhone}
         />
       </div>
@@ -219,6 +221,7 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
                   onClick={() => {
                     setClient(c);
                     setClientMenuOpen(false);
+                    setLocalReplay((k) => k + 1);
                   }}
                   className={`flex w-full items-center gap-2.5 rounded-xl px-3 py-2 text-xs font-semibold transition ${
                     client === c
@@ -242,7 +245,10 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
         <div className={`inline-flex h-11 items-center rounded-2xl border p-1 ${pillShell}`}>
           <button
             type="button"
-            onClick={() => setDevice('desktop')}
+            onClick={() => {
+              setDevice('desktop');
+              setLocalReplay((k) => k + 1);
+            }}
             className={`inline-flex h-full items-center gap-2 rounded-xl px-4 text-[13.5px] font-medium transition ${
               device === 'desktop' ? activeDevicePill : inactiveDevicePill
             }`}
@@ -252,7 +258,10 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
           </button>
           <button
             type="button"
-            onClick={() => setDevice('phone')}
+            onClick={() => {
+              setDevice('phone');
+              setLocalReplay((k) => k + 1);
+            }}
             className={`inline-flex h-full items-center gap-2 rounded-xl px-4 text-[13.5px] font-medium transition ${
               device === 'phone' ? activeDevicePill : inactiveDevicePill
             }`}

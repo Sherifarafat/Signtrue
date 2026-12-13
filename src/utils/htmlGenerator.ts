@@ -1,4 +1,5 @@
 import type { SignatureConfig, SignatureFont } from '../types/signature';
+import { VERIFIED_BADGE_SVG_DATA_URI } from '../components/VerifiedBadgeIcon';
 
 function getFontStack(font: SignatureFont): string {
   switch (font) {
@@ -25,7 +26,7 @@ function escapeHtml(str: string): string {
 function getBorderRadius(shape: SignatureConfig['avatarShape']): string {
   if (shape === 'circle') return '9999px';
   if (shape === 'rounded') return '14px';
-  return '4px';
+  return '0px';
 }
 
 function getSocialBadgeColor(id: string, accent: string): string {
@@ -92,8 +93,30 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
   };
 
   const verifiedBadgeHtml = config.showVerifiedBadge
-    ? `<span title="Verified" style="display:inline-block;vertical-align:middle;margin-left:5px;width:15px;height:15px;line-height:15px;text-align:center;border-radius:9999px;background:#0EA5E9;color:#FFFFFF;font-size:10px;font-weight:700;">✓</span>`
+    ? `<img src="${VERIFIED_BADGE_SVG_DATA_URI}" alt="Verified" width="17" height="17" style="display:inline-block;vertical-align:middle;margin-left:5px;width:17px;height:17px;border:0;" />`
     : '';
+
+  const socialStyle = config.socialIconStyle ?? 'brand';
+  const socialCustomColor = config.socialIconColor ?? config.accentColor;
+  const customLinkStyle = config.customLinkIconStyle ?? 'brand';
+  const customLinkCustomColor = config.customLinkIconColor ?? config.accentColor;
+
+  const resolveSocialColorHtml = (id: string) => {
+    if (socialStyle === 'black') return '#111827';
+    if (socialStyle === 'custom') return socialCustomColor;
+    return getSocialBadgeColor(id, config.accentColor);
+  };
+
+  const customLinkAccentHtml =
+    customLinkStyle === 'black'
+      ? '#111827'
+      : customLinkStyle === 'custom'
+      ? customLinkCustomColor
+      : config.accentColor;
+
+  const defaultLinkIconDataUri = `data:image/svg+xml;utf8,${encodeURIComponent(
+    `<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="${customLinkAccentHtml}" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 17H7A5 5 0 0 1 7 7h2"/><path d="M15 7h2a5 5 0 1 1 0 10h-2"/><line x1="8" y1="12" x2="16" y2="12"/></svg>`
+  )}`;
 
   const customLinksHtml =
     enabledCustomLinks.length > 0
@@ -102,21 +125,107 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
             const label = escapeHtml(
               link.label.trim() || link.url.replace(/^https?:\/\//i, '').replace(/\/$/, '')
             );
-            return `<a href="${escapeHtml(normalizeUrl(link.url))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-right:6px;margin-bottom:4px;padding:3px 10px;border-radius:9999px;background:${config.accentColor}16;border:1px solid ${config.accentColor}33;color:${config.accentColor};font-size:11px;font-weight:600;text-decoration:none;font-family:${fontStack};">↗ ${label}</a>`;
+            const iconImg = link.iconUrl
+              ? `<img src="${link.iconUrl}" alt="" width="13" height="13" style="display:inline-block;vertical-align:middle;margin-right:5px;width:13px;height:13px;object-fit:contain;border:0;${customLinkStyle === 'black' ? 'filter:brightness(0);' : ''}" />`
+              : `<img src="${defaultLinkIconDataUri}" alt="" width="12" height="12" style="display:inline-block;vertical-align:middle;margin-right:5px;width:12px;height:12px;border:0;" />`;
+            return `<a href="${escapeHtml(normalizeUrl(link.url))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-right:6px;margin-bottom:4px;padding:3px 10px;border-radius:9999px;background:${customLinkAccentHtml}16;border:1px solid ${customLinkAccentHtml}33;color:${customLinkAccentHtml};font-size:11px;font-weight:600;text-decoration:none;font-family:${fontStack};">${iconImg}<span style="vertical-align:middle;">${label}</span></a>`;
           })
           .join('')}</div>`
       : '';
+
+  if (config.template === 'minimal-verified') {
+    const goldAccent = config.accentColor || '#F5A623';
+    const roleCompany = [config.jobTitle, config.company].filter(Boolean).join(', ');
+    const whatsappUrl =
+      config.socialLinks.find((s) => s.id === 'whatsapp')?.url ||
+      `https://wa.me/${config.phone.replace(/[^\d]/g, '') || '200000000000'}`;
+    const linkedinUrl =
+      config.socialLinks.find((s) => s.id === 'linkedin')?.url || 'https://www.linkedin.com/';
+
+    const makeActionCircle = (href: string, glyph: string, brandHex: string, newTab: boolean) => {
+      const ink =
+        socialStyle === 'black'
+          ? '#111827'
+          : socialStyle === 'custom'
+          ? socialCustomColor
+          : brandHex;
+      const bg = socialStyle === 'black' ? '#F1F2F6' : `${ink}1A`;
+      return `<a href="${escapeHtml(href)}" ${newTab ? 'target="_blank" rel="noopener noreferrer"' : ''} style="display:inline-block;margin-right:6px;width:28px;height:28px;line-height:28px;text-align:center;border-radius:9999px;background:${bg};color:${ink};text-decoration:none;font-size:13px;">${glyph}</a>`;
+    };
+
+    const actionIconsHtml = [
+      config.phone ? makeActionCircle(`tel:${config.phone.replace(/\s+/g, '')}`, '📱', '#10B981', false) : '',
+      config.email ? makeActionCircle(`mailto:${config.email}`, '✉', '#EA4335', false) : '',
+      makeActionCircle(normalizeUrl(whatsappUrl), '💬', '#25D366', true),
+      config.website ? makeActionCircle(normalizeUrl(config.website), '🌐', '#2563EB', true) : '',
+      makeActionCircle(normalizeUrl(linkedinUrl), '💼', '#0A66C2', true),
+    ].join('');
+
+    const rightEmblemCell = config.showLogo
+      ? `<td valign="top" width="58" align="right" style="padding-left:12px;">
+          ${
+            config.logoUrl
+              ? `<img src="${config.logoUrl}" alt="${escapeHtml(config.company || config.logoText)}" width="48" height="48" style="display:block;width:48px;height:48px;border-radius:9999px;object-fit:contain;" />`
+              : `<div style="width:48px;height:48px;line-height:44px;text-align:center;border-radius:9999px;border:3px solid ${goldAccent};color:${goldAccent};font-size:18px;font-weight:800;font-family:${fontStack};">${escapeHtml((config.logoText || config.company || 'B').slice(0, 1).toUpperCase())}</div>`
+          }
+        </td>`
+      : '';
+
+    const minimalVerifiedCheck = config.showVerifiedBadge
+      ? `<img src="${VERIFIED_BADGE_SVG_DATA_URI}" alt="Verified" width="19" height="19" style="display:inline-block;vertical-align:middle;margin-left:6px;width:19px;height:19px;border:0;" />`
+      : '';
+
+    return `<!-- Generated by CustomEsignature Studio (Minimal Verified — One-Shot Entrance to Stillness) -->
+<style>
+  @keyframes msAv{0%{opacity:0;clip-path:polygon(34% 0%,66% 0%,42% 100%,10% 100%);transform:scale(1.1)}100%{opacity:1;clip-path:polygon(0% 0%,100% 0%,100% 100%,0% 100%);transform:scale(1)}}
+  @keyframes msNm{0%{opacity:0;clip-path:inset(0 100% 0 0);transform:translateY(4px)}100%{opacity:1;clip-path:inset(0 0% 0 0);transform:translateY(0)}}
+  @keyframes msLn{0%{opacity:0;transform:translateY(7px)}100%{opacity:1;transform:translateY(0)}}
+  @keyframes msBr{0%{opacity:0;transform:scaleX(0)}100%{opacity:1;transform:scaleX(1)}}
+  @keyframes msBd{0%{opacity:0;transform:scale(.25)}65%{opacity:1;transform:scale(1.18)}100%{opacity:1;transform:scale(1)}}
+  @keyframes msLg{0%{opacity:0;clip-path:inset(0 100% 0 0);transform:scale(.94)}100%{opacity:1;clip-path:inset(0 0% 0 0);transform:scale(1)}}
+</style>
+<table cellpadding="0" cellspacing="0" border="0" bgcolor="#ffffff" style="font-family:${fontStack};color:#1F2937;max-width:500px;width:100%;border:1px solid #DCDFE6;border-radius:10px;border-collapse:separate;padding:16px;background:#FFFFFF;">
+  <tr>
+    ${
+      config.showAvatar
+        ? `<td valign="top" width="124" style="padding-right:16px;">
+            <img src="${config.avatarUrl}" alt="${escapeHtml(config.fullName)}" width="112" height="112" style="display:block;width:112px;height:112px;border-radius:${radius};object-fit:cover;background:#D8DCE6;animation:msAv .78s cubic-bezier(.16,1,.3,1) .14s 1 both;" />
+          </td>`
+        : ''
+    }
+    <td valign="top">
+      <table cellpadding="0" cellspacing="0" border="0" width="100%">
+        <tr>
+          <td valign="top">
+            <div style="font-size:20px;font-weight:800;color:#111827;line-height:1.2;"><span style="display:inline-block;animation:msNm .56s cubic-bezier(.22,1,.36,1) .24s 1 both;">${escapeHtml(config.fullName)}</span>${minimalVerifiedCheck.replace('style="', 'style="animation:msBd .42s cubic-bezier(.34,1.56,.64,1) .62s 1 both;')}</div>
+            ${roleCompany ? `<div style="margin-top:3px;font-size:13px;color:#6B7280;animation:msLn .46s cubic-bezier(.16,1,.3,1) .36s 1 both;">${escapeHtml(roleCompany)}</div>` : ''}
+            ${config.showDivider ? `<div style="margin:10px 0;width:28px;height:3px;border-radius:9999px;background:${goldAccent};transform-origin:left center;animation:msBr .45s cubic-bezier(.16,1,.3,1) .48s 1 both;"></div>` : ''}
+          </td>
+          ${rightEmblemCell.replace('padding-left:12px;">', 'padding-left:12px;animation:msLg .58s cubic-bezier(.16,1,.3,1) .68s 1 both;">')}
+        </tr>
+      </table>
+      <div style="font-size:12.5px;color:#374151;line-height:1.55;">
+        ${config.phone ? `<div style="animation:msLn .44s cubic-bezier(.16,1,.3,1) .54s 1 both;"><a href="tel:${escapeHtml(config.phone.replace(/\s+/g, ''))}" style="color:#374151;text-decoration:none;">${escapeHtml(config.phone)}</a></div>` : ''}
+        ${config.email ? `<div style="animation:msLn .44s cubic-bezier(.16,1,.3,1) .64s 1 both;"><a href="mailto:${escapeHtml(config.email)}" style="color:#374151;text-decoration:none;">${escapeHtml(config.email)}</a></div>` : ''}
+        ${config.website ? `<div style="animation:msLn .44s cubic-bezier(.16,1,.3,1) .74s 1 both;"><a href="${escapeHtml(normalizeUrl(config.website))}" target="_blank" style="color:#374151;text-decoration:none;">${escapeHtml(config.website)}</a></div>` : ''}
+      </div>
+      <div style="margin-top:12px;animation:msLn .46s cubic-bezier(.16,1,.3,1) .82s 1 both;">${actionIconsHtml}</div>
+      ${customLinksHtml}
+    </td>
+  </tr>
+</table>`;
+  }
 
   if (config.template === 'showcase') {
     const railIcons = [
       ...(config.website
         ? [
-            `<a href="${escapeHtml(normalizeUrl(config.website))}" target="_blank" style="display:block;padding:5px 0;text-decoration:none;color:#111827;font-size:12px;font-weight:700;text-align:center;">🌐</a>`,
+            `<a href="${escapeHtml(normalizeUrl(config.website))}" target="_blank" style="display:block;padding:5px 0;text-decoration:none;color:${resolveSocialColorHtml('web')};font-size:12px;font-weight:700;text-align:center;">🌐</a>`,
           ]
         : []),
       ...enabledSocials.map(
         (s) =>
-          `<a href="${escapeHtml(normalizeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="display:block;padding:5px 0;text-decoration:none;color:#111827;font-size:11px;font-weight:700;text-align:center;font-family:${fontStack};">${getSocialInitial(s.id)}</a>`
+          `<a href="${escapeHtml(normalizeUrl(s.url))}" target="_blank" rel="noopener noreferrer" style="display:block;padding:5px 0;text-decoration:none;color:${resolveSocialColorHtml(s.id)};font-size:11px;font-weight:700;text-align:center;font-family:${fontStack};">${getSocialInitial(s.id)}</a>`
       ),
     ].join('');
 
@@ -148,7 +257,7 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
           <td valign="top" style="padding-right:14px;">
             ${
               config.showAvatar
-                ? `<img src="${config.avatarUrl}" alt="${escapeHtml(config.fullName)}" width="104" height="104" style="display:block;width:104px;height:104px;border-radius:6px;object-fit:cover;margin-bottom:10px;" />`
+                ? `<img src="${config.avatarUrl}" alt="${escapeHtml(config.fullName)}" width="104" height="104" style="display:block;width:104px;height:104px;border-radius:${radius};object-fit:cover;margin-bottom:10px;" />`
                 : ''
             }
             <div style="font-size:15px;font-weight:700;color:#111827;line-height:1.3;">${escapeHtml(config.fullName)}${verifiedBadgeHtml}</div>
@@ -184,7 +293,7 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
   const socialHtml = enabledSocials
     .map(
       (s, i) => `
-      <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-right:6px;text-decoration:none;width:26px;height:26px;line-height:26px;text-align:center;border-radius:7px;background:${getSocialBadgeColor(s.id, config.accentColor)};color:#FFFFFF;font-size:11px;font-weight:700;font-family:${fontStack};${config.socialAnimation !== 'none' ? `animation:ceBounce 2.4s ease-in-out ${i * 0.16}s infinite;` : ''}">
+      <a href="${escapeHtml(s.url)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-right:6px;text-decoration:none;width:26px;height:26px;line-height:26px;text-align:center;border-radius:7px;background:${resolveSocialColorHtml(s.id)};color:#FFFFFF;font-size:11px;font-weight:700;font-family:${fontStack};${config.socialAnimation !== 'none' ? `animation:ceBounce 2.4s ease-in-out ${i * 0.16}s 1 both;` : ''}">
         ${getSocialInitial(s.id)}
       </a>`
     )

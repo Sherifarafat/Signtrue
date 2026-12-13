@@ -167,22 +167,230 @@
   }
 }
 
-/* Utility classes for signature animations */
+/* ================================
+   CINEMATIC ONE-SHOT ENTRANCE → STILLNESS CHOREOGRAPHY
+   (Inspired by CustomEsignature motion reel — full entrance, then calm rest)
+   ================================ */
+
+@keyframes ceCardIn {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes cePortraitCurtain {
+  0% {
+    opacity: 0;
+    clip-path: polygon(34% 0%, 66% 0%, 42% 100%, 10% 100%);
+    transform: scale(1.12);
+  }
+  28% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    clip-path: polygon(0% 0%, 100% 0%, 100% 100%, 0% 100%);
+    transform: scale(1);
+  }
+}
+
+@keyframes ceSoftMediaIn {
+  0% {
+    opacity: 0;
+    transform: scale(0.92) translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ceSingleSheen {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+    opacity: 0;
+  }
+  18% {
+    opacity: 1;
+  }
+  82% {
+    opacity: 1;
+  }
+  100% {
+    transform: translateX(230%) skewX(-22deg);
+    opacity: 0;
+  }
+}
+
+@keyframes ceTextWipe {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: translateY(4px);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0% 0 0);
+    transform: translateY(0);
+  }
+}
+
+@keyframes ceLineRise {
+  0% {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes ceBadgePop {
+  0% {
+    opacity: 0;
+    transform: scale(0.25);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.18);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+@keyframes ceBarDraw {
+  0% {
+    opacity: 0;
+    transform: scaleX(0);
+  }
+  15% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes ceIconEnter {
+  0% {
+    opacity: 0;
+    transform: translateY(7px) scale(0.75);
+  }
+  70% {
+    opacity: 1;
+    transform: translateY(-1px) scale(1.06);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ceLogoReveal {
+  0% {
+    opacity: 0;
+    clip-path: inset(0 100% 0 0);
+    transform: scale(0.94);
+  }
+  100% {
+    opacity: 1;
+    clip-path: inset(0 0% 0 0);
+    transform: scale(1);
+  }
+}
+
+.ce-card-in {
+  animation: ceCardIn 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+}
+
+.ce-portrait-reveal {
+  position: relative;
+  overflow: hidden;
+  animation: cePortraitCurtain 0.78s cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
+}
+
+.ce-media-in {
+  position: relative;
+  overflow: hidden;
+  animation: ceSoftMediaIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
+}
+
+.ce-single-sheen {
+  position: relative;
+  overflow: hidden;
+}
+
+.ce-single-sheen::after {
+  content: '';
+  position: absolute;
+  inset-block: 0;
+  left: 0;
+  width: 55%;
+  background: linear-gradient(
+    90deg,
+    rgba(255, 255, 255, 0) 0%,
+    rgba(255, 255, 255, 0.42) 50%,
+    rgba(255, 255, 255, 0) 100%
+  );
+  animation: ceSingleSheen 0.85s cubic-bezier(0.22, 1, 0.36, 1) 820ms 1 both;
+  pointer-events: none;
+}
+
+.ce-name-wipe {
+  display: inline-block;
+  animation: ceTextWipe 0.58s cubic-bezier(0.22, 1, 0.36, 1) 240ms both;
+}
+
+.ce-badge-pop {
+  animation: ceBadgePop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 660ms both;
+}
+
+.ce-bar-draw {
+  transform-origin: left center;
+  animation: ceBarDraw 0.48s cubic-bezier(0.16, 1, 0.3, 1) 440ms both;
+}
+
+.ce-line-in {
+  animation: ceLineRise 0.5s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ce-icon-in {
+  animation: ceIconEnter 0.44s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ce-logo-in {
+  animation: ceLogoReveal 0.62s cubic-bezier(0.16, 1, 0.3, 1) 280ms both;
+}
+
+/* Override utility classes to run ONCE and settle cleanly (no endless jitter) */
 .anim-avatar-float {
-  animation: sigFloat 3.4s ease-in-out infinite;
+  animation: ceSoftMediaIn 0.68s cubic-bezier(0.16, 1, 0.3, 1) 120ms both;
 }
 
 .anim-avatar-pulse {
-  animation: sigPulseGlow 2.6s ease-in-out infinite;
+  animation: cePortraitCurtain 0.78s cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
 }
 
 .anim-avatar-spin {
-  animation: sigSpinReveal 5.5s cubic-bezier(0.22, 1, 0.36, 1) infinite;
+  animation: ceSoftMediaIn 0.7s cubic-bezier(0.16, 1, 0.3, 1) 140ms both;
 }
 
 .anim-avatar-shimmer {
   position: relative;
   overflow: hidden;
+  animation: ceSoftMediaIn 0.65s cubic-bezier(0.16, 1, 0.3, 1) 180ms both;
 }
 
 .anim-avatar-shimmer::after {
@@ -193,36 +401,28 @@
   background: linear-gradient(
     90deg,
     rgba(255, 255, 255, 0) 0%,
-    rgba(255, 255, 255, 0.55) 50%,
+    rgba(255, 255, 255, 0.48) 50%,
     rgba(255, 255, 255, 0) 100%
   );
-  animation: sigShimmer 3.2s ease-in-out infinite;
+  animation: ceSingleSheen 0.85s cubic-bezier(0.22, 1, 0.36, 1) 820ms 1 both;
   pointer-events: none;
 }
 
-.anim-icon-wave {
-  animation: sigIconWave 2.4s ease-in-out infinite;
-}
-
-.anim-icon-pop {
-  animation: sigIconPop 2.4s ease-in-out infinite;
-}
-
-.anim-icon-glow {
-  animation: sigIconGlow 2.6s ease-in-out infinite;
-}
-
+.anim-icon-wave,
+.anim-icon-pop,
+.anim-icon-glow,
 .anim-icon-slide {
-  animation: sigIconSlide 3.6s cubic-bezier(0.16, 1, 0.3, 1) infinite;
+  animation: ceIconEnter 0.45s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 .anim-cta-pulse {
-  animation: sigCtaPulse 2.8s ease-in-out infinite;
+  animation: ceLineRise 0.52s cubic-bezier(0.16, 1, 0.3, 1) 660ms both;
 }
 
 .anim-cta-shimmer {
   position: relative;
   overflow: hidden;
+  animation: ceLineRise 0.52s cubic-bezier(0.16, 1, 0.3, 1) 660ms both;
 }
 
 .anim-cta-shimmer::after {
@@ -238,22 +438,65 @@
     rgba(255, 255, 255, 0.38) 50%,
     rgba(255, 255, 255, 0) 100%
   );
-  animation: sigShimmer 2.9s ease-in-out infinite;
+  animation: ceSingleSheen 0.85s cubic-bezier(0.22, 1, 0.36, 1) 1050ms 1 both;
   pointer-events: none;
 }
 
 .anim-handwrite {
-  animation: sigHandwriteReveal 2.6s cubic-bezier(0.22, 1, 0.36, 1) forwards;
+  animation: sigHandwriteReveal 1.3s cubic-bezier(0.22, 1, 0.36, 1) 120ms both;
 }
 
 .anim-stroke-draw {
   stroke-dasharray: 600;
   stroke-dashoffset: 600;
-  animation: sigDrawStroke 2.4s cubic-bezier(0.25, 0.8, 0.25, 1) forwards;
+  animation: sigDrawStroke 1.2s cubic-bezier(0.25, 0.8, 0.25, 1) 240ms both;
 }
 
 .anim-live-ping {
   animation: sigBadgePing 2s cubic-bezier(0, 0, 0.2, 1) infinite;
+}
+
+/* Minimal Verified one-shot entrance -> calm stillness */
+.anim-min-avatar {
+  animation: ceSoftMediaIn 0.52s cubic-bezier(0.16, 1, 0.3, 1) 60ms both;
+}
+
+.anim-min-name {
+  display: inline-block;
+  animation: ceTextWipe 0.52s cubic-bezier(0.22, 1, 0.36, 1) 220ms both;
+}
+
+.anim-min-role {
+  animation: ceLineRise 0.46s cubic-bezier(0.16, 1, 0.3, 1) 360ms both;
+}
+
+.anim-min-bar {
+  transform-origin: left center;
+  animation: ceBarDraw 0.45s cubic-bezier(0.16, 1, 0.3, 1) 500ms both;
+}
+
+.anim-min-badge {
+  animation: ceBadgePop 0.42s cubic-bezier(0.34, 1.56, 0.64, 1) 620ms both;
+}
+
+.anim-min-phone {
+  animation: ceLineRise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 560ms both;
+}
+
+.anim-min-email {
+  animation: ceLineRise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 660ms both;
+}
+
+.anim-min-web {
+  animation: ceLineRise 0.44s cubic-bezier(0.16, 1, 0.3, 1) 760ms both;
+}
+
+.anim-min-logo {
+  animation: ceLogoReveal 0.58s cubic-bezier(0.16, 1, 0.3, 1) 700ms both;
+}
+
+.anim-min-icons {
+  animation: ceIconEnter 0.42s cubic-bezier(0.16, 1, 0.3, 1) both;
 }
 
 /* Subtle dot pattern background */

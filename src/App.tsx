@@ -14,6 +14,7 @@ import { LandingPage } from './components/LandingPage';
 import { SignatureStudio } from './components/SignatureStudio';
 import { TeamDashboard } from './components/TeamDashboard';
 import { AuthPage } from './components/AuthPage';
+import { loadSignatureFromDatabase } from './utils/supabaseDb';
 
 const STORAGE_KEY = 'custom_esignature_saved_v1';
 const USER_STORAGE_KEY = 'custom_esignature_user_v1';
@@ -105,6 +106,24 @@ export default function App() {
       // ignore
     }
   }, [user]);
+
+  // Auto-load saved signature from Supabase Database for the logged-in user
+  useEffect(() => {
+    const emailToLoad = user?.email || activeConfig.email;
+    if (!emailToLoad) return;
+    let cancelled = false;
+    loadSignatureFromDatabase(emailToLoad).then((remote) => {
+      if (!cancelled && remote) {
+        setActiveConfig((prev) => ({
+          ...prev,
+          ...remote,
+        }));
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email]);
 
   const navigate = (nextView: AppView, nextAuthMode?: AuthMode) => {
     setView(nextView);

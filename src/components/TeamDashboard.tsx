@@ -16,6 +16,10 @@ import {
   Download,
   X,
   CheckCircle2,
+  Loader2,
+  Film,
+  AlertTriangle,
+  Save,
 } from 'lucide-react';
 import type {
   AuthUser,
@@ -32,6 +36,14 @@ import {
   generateEmailSignatureHtml,
   triggerFileDownload,
 } from '../utils/htmlGenerator';
+import {
+  buildEmailReadyAnimatedSignature,
+  type HostedEmailSignatureResult,
+} from '../utils/supabaseStorage';
+import {
+  isSupabaseDbConfigured,
+  saveSignatureToDatabase,
+} from '../utils/supabaseDb';
 
 interface TeamDashboardProps {
   lang: Language;
@@ -89,6 +101,33 @@ function TemplateWireframe({
         <div
           className="w-12 rounded-lg"
           style={{ background: `linear-gradient(135deg, ${accent}, #0F172A)` }}
+        />
+      </div>
+    );
+  }
+
+  if (id === 'minimal-verified') {
+    return (
+      <div className={`flex h-16 items-center gap-2.5 rounded-lg p-2 ${boxBg}`}>
+        <span className={`h-11 w-11 shrink-0 rounded-lg ${bar}`} />
+        <div className="flex flex-1 flex-col justify-center gap-1">
+          <div className="flex items-center gap-1">
+            <div className={`h-2 w-1/2 rounded-full ${bar}`} />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#3634C7]" />
+          </div>
+          <div className="h-0.5 w-4 rounded-full" style={{ backgroundColor: accent }} />
+          <div className={`h-1.5 w-3/4 rounded-full ${barSoft}`} />
+          <div className="flex items-center gap-1 pt-0.5">
+            <span className={`h-2 w-2 rounded-full ${barSoft}`} />
+            <span className={`h-2 w-2 rounded-full ${barSoft}`} />
+            <span className={`h-2 w-2 rounded-full ${barSoft}`} />
+            <span className={`h-2 w-2 rounded-full ${barSoft}`} />
+            <span className={`h-2 w-2 rounded-full ${barSoft}`} />
+          </div>
+        </div>
+        <span
+          className="h-6 w-6 shrink-0 self-start rounded-full border-2"
+          style={{ borderColor: accent }}
         />
       </div>
     );
@@ -213,47 +252,118 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
 
   // Save & Copy-to-Mail states
   const [savedOk, setSavedOk] = useState(false);
+  const [isSavingDb, setIsSavingDb] = useState(false);
+  const [saveDbError, setSaveDbError] = useState<string | null>(null);
+  const [lastSavedAt, setLastSavedAt] = useState<string | null>(null);
   const [copiedMailOk, setCopiedMailOk] = useState(false);
   const [copiedRawHtml, setCopiedRawHtml] = useState(false);
   const [mailModalOpen, setMailModalOpen] = useState(false);
   const [mailGuideTab, setMailGuideTab] = useState<'gmail' | 'apple' | 'outlook'>('gmail');
   const [toast, setToast] = useState<string | null>(null);
+  const [isExportingMail, setIsExportingMail] = useState(false);
+  const [exportError, setExportError] = useState<string | null>(null);
+  const [exportResult, setExportResult] = useState<HostedEmailSignatureResult | null>(null);
 
   const showToast = (msg: string) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3000);
+    setTimeout(() => setToast(null), 3200);
   };
 
-  const handleSave = () => {
-    onSaveSignature({
-      ...activeConfig,
-      status: 'active',
-      updatedAt: isAr ? 'الآن' : 'Just now',
-    });
-    setSavedOk(true);
-    showToast(isAr ? 'تم حفظ التوقيع بنجاح!' : 'Signature saved successfully!');
-    setTimeout(() => setSavedOk(false), 2200);
+  const handleSave = async () => {
+    setIsSavingDb(true);
+    setSaveDbError(null);
+    const ownerEmail = user?.email || activeConfig.email || 'guest@customesignature.app';
+
+    try {
+      if (isSupabaseDbConfigured()) {
+        const { savedConfig } = await saveSignatureToDatabase(activeConfig, ownerEmail);
+        setActiveConfig(savedConfig);
+        onSaveSignature(savedConfig);
+        const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+        setLastSavedAt(nowLabel);
+        setSavedOk(true);
+        showToast(
+          isAr
+            ? 'تم حفظ كل البيانات والصور في قاعدة البيانات (Supabase)!'
+            : 'All Info & Data saved to Supabase Database!'
+        );
+        setTimeout(() => setSavedOk(false), 2600);
+      } else {
+        onSaveSignature({
+          ...activeConfig,
+          status: 'active',
+          updatedAt: isAr ? 'الآن' : 'Just now',
+        });
+        setSavedOk(true);
+        showToast(isAr ? 'تم الحفظ محلياً!' : 'Saved locally!');
+        setTimeout(() => setSavedOk(false), 2200);
+      }
+    } catch (err) {
+      const msg = err instanceof Error ? err.message : 'Failed to save to database';
+      setSaveDbError(msg);
+      showToast(msg);
+    } finally {
+      setIsSavingDb(false);
+    }
   };
 
   const handleCopyForMail = async () => {
-    const html = generateEmailSignatureHtml(activeConfig);
-    await copyRichSignatureToClipboard(html);
-    setCopiedMailOk(true);
     setMailModalOpen(true);
-    setTimeout(() => setCopiedMailOk(false), 2600);
+    setIsExportingMail(true);
+    setExportError(null);
+    try {
+      const result = await buildEmailReadyAnimatedSignature(activeConfig);
+      setExportResult((prev) => {
+        if (prev?.gifPreviewUrl) URL.revokeObjectURL(prev.gifPreviewUrl);
+        return result;
+      });
+      await copyRichSignatureToClipboard(result.html);
+      setCopiedMailOk(true);
+      setTimeout(() => setCopiedMailOk(false), 2600);
+    } catch (err) {
+      const message = err instanceof Error ? err.message : 'Export failed';
+      setExportError(message);
+      // Fallback copy standard HTML so clipboard still works
+      const fallbackHtml = generateEmailSignatureHtml(activeConfig);
+      await copyRichSignatureToClipboard(fallbackHtml);
+    } finally {
+      setIsExportingMail(false);
+    }
+  };
+
+  const handleCopyAgainFromModal = async () => {
+    const htmlToCopy = exportResult?.html || generateEmailSignatureHtml(activeConfig);
+    await copyRichSignatureToClipboard(htmlToCopy);
+    setCopiedMailOk(true);
+    showToast(isAr ? 'تم النسخ للحافظة! الصقه في بريدك الآن.' : 'Copied! Paste inside your email settings.');
+    setTimeout(() => setCopiedMailOk(false), 2200);
   };
 
   const handleCopyRawCode = async () => {
-    const html = generateEmailSignatureHtml(activeConfig);
+    const html = exportResult?.html || generateEmailSignatureHtml(activeConfig);
     await navigator.clipboard.writeText(html);
     setCopiedRawHtml(true);
     setTimeout(() => setCopiedRawHtml(false), 2200);
   };
 
   const handleDownloadHtml = () => {
-    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${activeConfig.fullName} — Email Signature</title></head><body style="padding:24px;background:#ffffff;">${generateEmailSignatureHtml(activeConfig)}</body></html>`;
+    const bodyHtml = exportResult?.html || generateEmailSignatureHtml(activeConfig);
+    const html = `<!doctype html><html><head><meta charset="utf-8"><title>${activeConfig.fullName} — Email Signature</title></head><body style="padding:24px;background:#ffffff;">${bodyHtml}</body></html>`;
     const slug = activeConfig.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'signature';
     triggerFileDownload(html, `${slug}-esignature.html`, 'text/html;charset=utf-8');
+  };
+
+  const handleDownloadGif = () => {
+    if (!exportResult?.gifBlob) return;
+    const url = URL.createObjectURL(exportResult.gifBlob);
+    const a = document.createElement('a');
+    const slug = activeConfig.fullName.toLowerCase().replace(/[^a-z0-9]+/g, '-') || 'signature';
+    a.href = url;
+    a.download = `${slug}-animated.gif`;
+    document.body.appendChild(a);
+    a.click();
+    document.body.removeChild(a);
+    URL.revokeObjectURL(url);
   };
 
   const displayName = user
@@ -280,7 +390,13 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
       accentColor: accent,
       showSignOff: tplId === 'founder-script' || tplId === 'executive',
       showBanner: tplId === 'split-brand',
+      showDivider: tplId === 'minimal-verified' ? true : prev.showDivider,
+      showLogo: tplId === 'minimal-verified' ? true : prev.showLogo,
     }));
+    setExportResult((prev) => {
+      if (prev?.gifPreviewUrl) URL.revokeObjectURL(prev.gifPreviewUrl);
+      return null;
+    });
     setReplayKey((k) => k + 1);
   };
 
@@ -579,17 +695,73 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
             </main>
 
             <section
-              className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-start overflow-y-auto border-t px-5 py-7 sm:px-8 lg:w-[44%] lg:flex-none lg:border-s lg:border-t-0 ${borderLine} ${
+              className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-between overflow-hidden border-t px-5 pb-5 pt-7 sm:px-8 lg:w-[44%] lg:flex-none lg:border-s lg:border-t-0 ${borderLine} ${
                 isDark ? 'bg-[#121317] bg-studio-dots-dark' : 'bg-[#FAFAFC] bg-studio-dots'
               }`}
             >
-              <DeviceEmailPreview
-                config={activeConfig}
-                isDark={isDark}
-                replayKey={replayKey}
-                isAr={isAr}
-                showToolbar={false}
-              />
+              <div className="flex min-h-0 w-full flex-1 flex-col items-center overflow-y-auto">
+                <DeviceEmailPreview
+                  config={activeConfig}
+                  isDark={isDark}
+                  replayKey={replayKey}
+                  isAr={isAr}
+                  showToolbar={false}
+                />
+              </div>
+
+              {/* Full-Width Save Button pinned at bottom (20px above screen edge), matching exact Phone width (404px) */}
+              <div className="mt-4 w-full max-w-[404px] shrink-0">
+                <button
+                  type="button"
+                  onClick={handleSave}
+                  disabled={isSavingDb}
+                  className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold text-white transition active:scale-[0.99] disabled:opacity-60 ${
+                    savedOk
+                      ? 'bg-emerald-500 shadow-lg shadow-emerald-500/35 hover:bg-emerald-400'
+                      : 'bg-[#4F46E5] shadow-lg shadow-indigo-600/35 hover:bg-[#4338CA]'
+                  }`}
+                >
+                  {isSavingDb ? (
+                    <Loader2 className="h-4.5 w-4.5 animate-spin" />
+                  ) : savedOk ? (
+                    <Check className="h-4.5 w-4.5 stroke-[2.8]" />
+                  ) : (
+                    <Save className="h-4.5 w-4.5" />
+                  )}
+                  <span>
+                    {isSavingDb
+                      ? isAr
+                        ? 'جاري الحفظ...'
+                        : 'Saving...'
+                      : savedOk
+                      ? isAr
+                        ? 'تم الحفظ ✓'
+                        : 'Saved ✓'
+                      : isAr
+                      ? 'حفظ'
+                      : 'Save'}
+                  </span>
+                </button>
+
+                {lastSavedAt && !saveDbError && (
+                  <p className={`mt-2 text-center text-[11px] ${mutedText}`}>
+                    {isAr ? `آخر حفظ: ${lastSavedAt}` : `Last saved at ${lastSavedAt}`}
+                  </p>
+                )}
+
+                {saveDbError && (
+                  <div
+                    className={`mt-2.5 flex items-start gap-2 rounded-xl border px-3 py-2 text-xs font-medium ${
+                      isDark
+                        ? 'border-rose-500/30 bg-rose-500/10 text-rose-300'
+                        : 'border-rose-200 bg-rose-50 text-rose-700'
+                    }`}
+                  >
+                    <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" />
+                    <span>{saveDbError}</span>
+                  </div>
+                )}
+              </div>
             </section>
           </div>
         )}
@@ -611,11 +783,11 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
         </div>
       )}
 
-      {/* ==================== ADD TO MAIL MODAL ==================== */}
+      {/* ==================== ADD TO MAIL MODAL (WITH REAL ANIMATED GIF) ==================== */}
       {mailModalOpen && (
         <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-xs">
           <div
-            className={`anim-alert-enter w-full max-w-lg rounded-3xl border p-6 shadow-2xl ${
+            className={`anim-alert-enter max-h-[90vh] w-full max-w-xl overflow-y-auto rounded-3xl border p-6 shadow-2xl ${
               isDark
                 ? 'border-white/10 bg-[#14151B] text-white'
                 : 'border-slate-200 bg-white text-slate-950'
@@ -624,15 +796,29 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
             <div className="flex items-start justify-between gap-4">
               <div className="flex items-center gap-2.5">
                 <span className="flex h-9 w-9 items-center justify-center rounded-xl bg-emerald-500/15 text-emerald-400">
-                  <CheckCircle2 className="h-5 w-5" />
+                  {isExportingMail ? (
+                    <Loader2 className="h-5 w-5 animate-spin text-indigo-400" />
+                  ) : (
+                    <CheckCircle2 className="h-5 w-5" />
+                  )}
                 </span>
                 <div>
                   <h3 className="text-base font-bold">
-                    {isAr ? 'تم نسخ التوقيع وجاهز للصق في بريدك!' : 'Signature Copied — Ready for Your Mail!'}
+                    {isExportingMail
+                      ? isAr
+                        ? 'جاري توليد الـ GIF المتحرك وتجهيزه للإيميل...'
+                        : 'Rendering Animated GIF for Mail...'
+                      : isAr
+                      ? 'تم تجهيز ونسخ التوقيع المتحرك (GIF)!'
+                      : 'Animated GIF Signature Ready & Copied!'}
                   </h3>
                   <p className={`text-xs ${mutedText}`}>
-                    {isAr
-                      ? 'اضغط Ctrl+V أو Cmd+V مباشرة داخل إعدادات التوقيع.'
+                    {isExportingMail
+                      ? isAr
+                        ? 'يتم تصدير الفريمات بحركة الدخول الكاملة ثم السكون.'
+                        : 'Encoding crisp one-shot entrance-to-stillness frames.'
+                      : isAr
+                      ? 'اضغط Cmd+V أو Ctrl+V مباشرة داخل إعدادات التوقيع.'
                       : 'Press Cmd+V / Ctrl+V directly inside your email signature settings.'}
                   </p>
                 </div>
@@ -646,6 +832,33 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                 <X className="h-4 w-4" />
               </button>
             </div>
+
+            {/* Real Generated Animated GIF Preview */}
+            {exportResult?.gifPreviewUrl && !isExportingMail && (
+              <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 text-center">
+                <img
+                  src={exportResult.gifPreviewUrl}
+                  alt="Generated Animated Email Signature GIF"
+                  className="mx-auto max-w-full rounded-lg"
+                />
+                {!exportResult.isHostedOnSupabase && (
+                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
+                    <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">
+                      <AlertTriangle className="h-3.5 w-3.5" />
+                      {isAr
+                        ? 'أضف مفتاح التخزين السحابي للرفع التلقائي، أو حمّل ملف الـ .GIF مباشرة'
+                        : 'Configure storage key for auto-hosting, or download .GIF below'}
+                    </span>
+                  </div>
+                )}
+              </div>
+            )}
+
+            {exportError && (
+              <div className="mt-3 rounded-xl border border-rose-500/30 bg-rose-500/10 px-3.5 py-2.5 text-xs text-rose-300">
+                {exportError}
+              </div>
+            )}
 
             {/* Client Tabs */}
             <div className={`mt-5 flex gap-2 border-b pb-3 ${borderLine}`}>
@@ -727,20 +940,31 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
               ))}
             </ol>
 
-            {/* Quick Copy Again / Copy Raw HTML / Download HTML */}
+            {/* Quick Copy Again / Download .GIF / Copy Raw HTML / Download HTML */}
             <div className="mt-6 flex flex-wrap items-center justify-between gap-2 border-t pt-4 border-white/[0.08]">
               <div className="flex flex-wrap items-center gap-2">
                 <button
                   type="button"
-                  onClick={handleCopyForMail}
+                  onClick={handleCopyAgainFromModal}
+                  disabled={isExportingMail}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
                 >
                   <Copy className="h-3.5 w-3.5" />
-                  <span>{isAr ? 'نسخ مرة أخرى' : 'Copy Again'}</span>
+                  <span>{isAr ? 'نسخ للإيميل' : 'Copy Again'}</span>
+                </button>
+                <button
+                  type="button"
+                  onClick={handleDownloadGif}
+                  disabled={!exportResult?.gifBlob || isExportingMail}
+                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
+                >
+                  <Film className="h-3.5 w-3.5 text-indigo-400" />
+                  <span>{isAr ? 'تحميل .GIF' : 'Download .GIF'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleCopyRawCode}
+                  disabled={isExportingMail}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
                 >
                   {copiedRawHtml ? (
@@ -748,11 +972,12 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                   ) : (
                     <Code2 className="h-3.5 w-3.5" />
                   )}
-                  <span>{copiedRawHtml ? (isAr ? 'تم نسخ الكود' : 'HTML Copied') : 'Copy HTML'}</span>
+                  <span>{copiedRawHtml ? (isAr ? 'تم النسخ' : 'HTML Copied') : 'HTML'}</span>
                 </button>
                 <button
                   type="button"
                   onClick={handleDownloadHtml}
+                  disabled={isExportingMail}
                   className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
                 >
                   <Download className="h-3.5 w-3.5" />
