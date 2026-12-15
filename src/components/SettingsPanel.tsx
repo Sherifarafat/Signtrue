@@ -1,24 +1,43 @@
 import React, { useEffect, useMemo, useState } from 'react';
-import { Pencil, Check, X, Loader2 } from 'lucide-react';
-import type { AuthUser, UserSubscription } from '../types/signature';
-import { updateSupabaseUserProfile } from '../utils/supabaseAuth';
+import {
+  Check,
+  Loader2,
+  User,
+  AtSign,
+  Mail,
+  Building2,
+  CreditCard,
+  CalendarClock,
+  RefreshCw,
+  ShieldAlert,
+  Sparkles,
+  Trash2,
+  CheckCircle2,
+  Users,
+} from 'lucide-react';
+import type {
+  AccountType,
+  AuthUser,
+  MemberTemplatePolicy,
+  UserSubscription,
+} from '../types/signature';
+import { CURATED_AVATARS } from '../data/presets';
+import {
+  COMPANY_PLAN_TIERS,
+  buildSubscriptionForAccount,
+  updateUserAccountPlanInDb,
+  type CompanyPlanTier,
+} from '../utils/userProfilesDb';
 
 interface SettingsPanelProps {
   user: AuthUser | null;
   avatarSrc: string;
   isDark: boolean;
   isAr: boolean;
+  memberPolicy?: MemberTemplatePolicy | null;
   onUpdateUser: (updated: AuthUser) => void;
   onDeleteAccount: () => Promise<void> | void;
   onNotify: (message: string) => void;
-}
-
-type EditableField = 'fullName' | 'username' | 'email' | null;
-
-function getDefaultExpiryIso(): string {
-  const d = new Date();
-  d.setDate(d.getDate() + 30);
-  return d.toISOString();
 }
 
 function deriveUsername(user: AuthUser | null): string {
@@ -39,34 +58,32 @@ function deriveUsername(user: AuthUser | null): string {
 
 function getDefaultSubscription(user: AuthUser | null): UserSubscription {
   if (user?.subscription) return user.subscription;
-  return {
-    planName: 'Pro Studio',
-    priceLabel: '$12 / month',
-    billingCycle: 'monthly',
-    expiresAt: getDefaultExpiryIso(),
-    autoRenew: true,
-    status: 'active',
-  };
+  const accountType: AccountType = user?.accountType === 'company' ? 'company' : 'solo';
+  return buildSubscriptionForAccount(accountType, undefined, user?.userSeatLimit);
 }
 
 export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   user,
+  avatarSrc,
   isDark,
   isAr,
+  memberPolicy = null,
   onUpdateUser,
   onDeleteAccount,
   onNotify,
 }) => {
+  const isCompanyMember = Boolean(memberPolicy?.isInvitedEmployee);
   const currentFullName = user
     ? `${user.firstName} ${user.lastName}`.trim()
     : 'Damir S.';
   const currentEmail = user?.email || 'damirsch.dev@gmail.com';
   const currentUsername = deriveUsername(user);
+  const currentWorkspace = user?.workspaceName?.trim() || 'Custom Esignature';
+  const accountType: AccountType = user?.accountType === 'company' ? 'company' : 'solo';
   const subscription = useMemo(() => getDefaultSubscription(user), [user]);
+  const [updatingPlan, setUpdatingPlan] = useState(false);
 
-  const [editingField, setEditingField] = useState<EditableField>(null);
-  const [draftValue, setDraftValue] = useState('');
-  const [isSaving, setIsSaving] = useState(false);
+  const [imgSrc, setImgSrc] = useState(avatarSrc);
 
   // Confirmation modals
   const [cancelModalOpen, setCancelModalOpen] = useState(false);
@@ -75,8 +92,8 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   const [isDeleting, setIsDeleting] = useState(false);
 
   useEffect(() => {
-    setEditingField(null);
-  }, [user?.id, user?.email]);
+    setImgSrc(avatarSrc);
+  }, [avatarSrc]);
 
   const formattedExpiry = useMemo(() => {
     const date = new Date(subscription.expiresAt);
@@ -88,15 +105,11 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }).format(date);
   }, [subscription.expiresAt, isAr]);
 
-  const startEditing = (field: Exclude<EditableField, null>, initialValue: string) => {
-    setEditingField(field);
-    setDraftValue(initialValue);
-  };
-
-  const cancelEditing = () => {
-    setEditingField(null);
-    setDraftValue('');
-  };
+  const providerLabel = useMemo(() => {
+    const p = (user?.provider || 'email').toLowerCase();
+    if (p === 'google') return 'Google';
+    return isAr ? 'بريد إلكتروني' : 'Email Auth';
+  }, [user?.provider, isAr]);
 
   const buildNextUser = (overrides: Partial<AuthUser> = {}): AuthUser => {
     const parts = currentFullName.split(/\s+/).filter(Boolean);
@@ -108,49 +121,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
       lastName,
       username: currentUsername,
       email: currentEmail,
+      workspaceName: currentWorkspace,
       subscription,
       ...overrides,
     };
-  };
-
-  const saveField = async () => {
-    if (!editingField) return;
-    const cleaned = draftValue.trim();
-    if (!cleaned) {
-      cancelEditing();
-      return;
-    }
-
-    setIsSaving(true);
-    try {
-      let nextUser: AuthUser;
-      if (editingField === 'fullName') {
-        const parts = cleaned.split(/\s+/).filter(Boolean);
-        nextUser = buildNextUser({
-          firstName: parts[0] || 'User',
-          lastName: parts.slice(1).join(' '),
-        });
-      } else if (editingField === 'username') {
-        const handle = cleaned.replace(/^@+/, '').replace(/\s+/g, '').toLowerCase();
-        nextUser = buildNextUser({ username: handle || currentUsername });
-      } else {
-        nextUser = buildNextUser({ email: cleaned });
-      }
-
-      await updateSupabaseUserProfile({
-        firstName: nextUser.firstName,
-        lastName: nextUser.lastName,
-        username: nextUser.username || currentUsername,
-      }).catch(() => {
-        // Local update still succeeds even if Supabase isn't connected
-      });
-
-      onUpdateUser(nextUser);
-      setEditingField(null);
-      onNotify(isAr ? 'تم حفظ التعديل' : 'Saved');
-    } finally {
-      setIsSaving(false);
-    }
   };
 
   const handleToggleAutoRenew = () => {
@@ -203,6 +177,41 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     onNotify(isAr ? 'تمت إعادة تفعيل الاشتراك' : 'Subscription resumed');
   };
 
+  const handleSelectCompanyPlan = async (tier: CompanyPlanTier) => {
+    setUpdatingPlan(true);
+    try {
+      const nextSub = buildSubscriptionForAccount(
+        'company',
+        tier.planName,
+        tier.seatLimit,
+        subscription
+      );
+      if (user?.email) {
+        await updateUserAccountPlanInDb({
+          email: user.email,
+          accountType: 'company',
+          planName: tier.planName,
+          userSeatLimit: tier.seatLimit,
+          companyName: currentWorkspace,
+        }).catch(() => {});
+      }
+      onUpdateUser(
+        buildNextUser({
+          accountType: 'company',
+          userSeatLimit: tier.seatLimit,
+          subscription: nextSub,
+        })
+      );
+      onNotify(
+        isAr
+          ? `تم تحديث الباقة إلى ${tier.planName} (${tier.seatLimit} مستخدم)`
+          : `Plan updated to ${tier.planName} (${tier.seatLimit} seats)`
+      );
+    } finally {
+      setUpdatingPlan(false);
+    }
+  };
+
   const handleConfirmDeleteAccount = async () => {
     if (deleteConfirmText.trim().toUpperCase() !== 'DELETE') return;
     setIsDeleting(true);
@@ -214,383 +223,629 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
     }
   };
 
-  // Minimal flat palette inspired by clean account settings UI
-  const pageBg = isDark ? 'bg-[#090A0D] text-[#F2F3F5]' : 'bg-white text-slate-900';
-  const divider = isDark ? 'border-white/[0.09]' : 'border-slate-200/90';
-  const mutedText = isDark ? 'text-[#8E909B]' : 'text-slate-500';
-  const valueText = isDark ? 'text-[#E4E6EB]' : 'text-slate-800';
-  const editBtnClass = isDark
-    ? 'text-[#8E909B] hover:text-white hover:bg-white/[0.06]'
-    : 'text-slate-400 hover:text-slate-900 hover:bg-slate-100';
+  // Cohesive dashboard design tokens (#121317 dark / #F5F6FA light + #0000FF electric blue)
+  const cardSurface = isDark
+    ? 'border-white/[0.07] bg-[#15161B]'
+    : 'border-slate-200/90 bg-white shadow-2xs';
+  const innerSurface = isDark
+    ? 'border-white/[0.07] bg-[#111217]'
+    : 'border-slate-200/80 bg-slate-50/80';
+  const divider = isDark ? 'border-white/[0.06]' : 'border-slate-100';
+  const mutedText = isDark ? 'text-[#848694]' : 'text-slate-500';
+  const valueText = isDark ? 'text-zinc-100' : 'text-slate-900';
   const inlineInputClass = isDark
-    ? 'border-white/20 bg-[#14151B] text-white focus:border-white/45'
-    : 'border-slate-300 bg-slate-50 text-slate-900 focus:border-slate-900 focus:bg-white';
+    ? 'border-white/15 bg-[#0F1014] text-white placeholder:text-zinc-500 focus:border-[#0000FF]'
+    : 'border-slate-300 bg-white text-slate-900 placeholder:text-slate-400 focus:border-[#0000FF]';
+  const iconBox = isDark
+    ? 'border-white/[0.08] bg-white/[0.04] text-zinc-300'
+    : 'border-slate-200/90 bg-slate-50 text-slate-600';
 
-  const renderEditableRow = (opts: {
-    field: Exclude<EditableField, null>;
+  const renderAccountRow = (opts: {
+    icon: React.ComponentType<{ className?: string }>;
     title: string;
     subtitle: string;
     displayValue: string;
-    rawValue: string;
     ltr?: boolean;
+    isLast?: boolean;
   }) => {
-    const isEditing = editingField === opts.field;
+    const Icon = opts.icon;
     return (
-      <div className={`flex flex-wrap items-center justify-between gap-4 border-b py-5 ${divider}`}>
-        <div className="min-w-[180px]">
-          <div className="text-[14px] font-semibold">{opts.title}</div>
-          <div className={`mt-1 text-[13px] ${mutedText}`}>{opts.subtitle}</div>
+      <div
+        className={`flex flex-col justify-between gap-2 px-5 py-4 transition sm:flex-row sm:items-center ${
+          opts.isLast ? '' : `border-b ${divider}`
+        }`}
+      >
+        <div className="flex min-w-0 items-center gap-3.5">
+          <span
+            className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${iconBox}`}
+          >
+            <Icon className="h-4 w-4" />
+          </span>
+          <div className="min-w-0">
+            <div className="text-[13px] font-bold">{opts.title}</div>
+            <div className={`mt-0.5 text-[11px] ${mutedText}`}>{opts.subtitle}</div>
+          </div>
         </div>
 
-        <div className="flex items-center gap-2.5">
-          {isEditing ? (
-            <form
-              onSubmit={(e) => {
-                e.preventDefault();
-                void saveField();
-              }}
-              className="flex items-center gap-1.5"
-            >
-              <input
-                type={opts.field === 'email' ? 'email' : 'text'}
-                value={draftValue}
-                onChange={(e) => setDraftValue(e.target.value)}
-                onKeyDown={(e) => {
-                  if (e.key === 'Escape') cancelEditing();
-                }}
-                dir={opts.ltr ? 'ltr' : undefined}
-                autoFocus
-                className={`w-52 rounded-lg border px-3 py-1.5 text-[13px] outline-none transition sm:w-60 ${inlineInputClass}`}
-              />
-              <button
-                type="submit"
-                disabled={isSaving}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${
-                  isDark
-                    ? 'bg-white text-black hover:bg-zinc-200'
-                    : 'bg-slate-900 text-white hover:bg-slate-800'
-                }`}
-                title={isAr ? 'حفظ' : 'Save'}
-              >
-                {isSaving ? (
-                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
-                ) : (
-                  <Check className="h-3.5 w-3.5" />
-                )}
-              </button>
-              <button
-                type="button"
-                onClick={cancelEditing}
-                className={`flex h-8 w-8 items-center justify-center rounded-lg transition ${editBtnClass}`}
-                title={isAr ? 'إلغاء' : 'Cancel'}
-              >
-                <X className="h-3.5 w-3.5" />
-              </button>
-            </form>
-          ) : (
-            <>
-              <span
-                dir={opts.ltr ? 'ltr' : undefined}
-                className={`text-[14px] ${valueText}`}
-              >
-                {opts.displayValue}
-              </span>
-              <button
-                type="button"
-                onClick={() => startEditing(opts.field, opts.rawValue)}
-                className={`flex h-7 w-7 items-center justify-center rounded-lg transition ${editBtnClass}`}
-                title={isAr ? 'تعديل' : 'Edit'}
-              >
-                <Pencil className="h-3.5 w-3.5" />
-              </button>
-            </>
-          )}
-        </div>
+        <span
+          dir={opts.ltr ? 'ltr' : undefined}
+          className={`truncate text-[13px] font-semibold sm:shrink-0 ${valueText}`}
+        >
+          {opts.displayValue}
+        </span>
       </div>
     );
   };
 
   return (
-    <div className={`min-h-0 flex-1 overflow-y-auto px-6 py-8 sm:px-12 ${pageBg}`}>
-      <div className="mx-auto max-w-3xl pb-12">
-        {/* Page Header */}
-        <div className="mb-8">
-          <h2 className="text-2xl font-semibold tracking-tight">
-            {isAr ? 'الحساب' : 'Account'}
-          </h2>
-          <p className={`mt-1.5 text-[14px] ${mutedText}`}>
-            {isAr ? 'مراجعة تفاصيل حسابك' : 'Review your account details'}
-          </p>
-        </div>
+    <div className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8">
+      <div className="mx-auto max-w-4xl space-y-6 pb-10">
+        {/* ==================== 1. PROFILE HERO CARD ==================== */}
+        <section className={`overflow-hidden rounded-2xl border p-5 sm:p-6 ${cardSurface}`}>
+          <div className="flex flex-col gap-5 sm:flex-row sm:items-center sm:justify-between">
+            <div className="flex items-center gap-4">
+              <div className="relative shrink-0">
+                <img
+                  src={imgSrc}
+                  referrerPolicy="no-referrer"
+                  onError={() => setImgSrc(CURATED_AVATARS[1].url)}
+                  alt={currentFullName}
+                  className="h-16 w-16 rounded-2xl object-cover ring-2 ring-[#0000FF]/35"
+                />
+                <span
+                  className="absolute -bottom-1 -end-1 flex h-5 w-5 items-center justify-center rounded-full bg-emerald-500 text-white ring-2 ring-[#15161B]"
+                  title={isAr ? 'حساب نشط' : 'Verified account'}
+                >
+                  <Check className="h-3 w-3 stroke-[3]" />
+                </span>
+              </div>
 
-        {/* Section Heading: Details */}
-        <div className={`border-b pb-3 text-[14px] font-semibold ${divider}`}>
-          {isAr ? 'التفاصيل' : 'Details'}
-        </div>
-
-        {/* 1. Name */}
-        {renderEditableRow({
-          field: 'fullName',
-          title: isAr ? 'الاسم' : 'Name',
-          subtitle: isAr ? 'الاسم المرتبط بحسابك' : 'The name associated with your account',
-          displayValue: currentFullName,
-          rawValue: currentFullName,
-        })}
-
-        {/* 2. Username */}
-        {renderEditableRow({
-          field: 'username',
-          title: isAr ? 'اسم المستخدم' : 'Username',
-          subtitle: isAr
-            ? 'معرّفك الفريد على CustomEsign'
-            : 'Your unique handle on CustomEsign',
-          displayValue: `@${currentUsername}`,
-          rawValue: currentUsername,
-          ltr: true,
-        })}
-
-        {/* 3. Email */}
-        {renderEditableRow({
-          field: 'email',
-          title: isAr ? 'البريد الإلكتروني' : 'Email',
-          subtitle: isAr
-            ? 'عنوان البريد الإلكتروني المرتبط بحسابك'
-            : 'The email address associated with your account',
-          displayValue: currentEmail,
-          rawValue: currentEmail,
-          ltr: true,
-        })}
-
-        {/* 4. Current Plan */}
-        <div className={`flex flex-wrap items-center justify-between gap-4 border-b py-5 ${divider}`}>
-          <div>
-            <div className="text-[14px] font-semibold">{isAr ? 'الخطة' : 'Plan'}</div>
-            <div className={`mt-1 text-[13px] ${mutedText}`}>
-              {isAr
-                ? 'الخطة الخاصة بمساحة العمل الحالية لديك'
-                : 'Your current workspace plan'}
+              <div className="min-w-0">
+                <div className="flex flex-wrap items-center gap-2">
+                  <h2 className="truncate text-lg font-extrabold tracking-tight">
+                    {currentFullName}
+                  </h2>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                      isCompanyMember || accountType === 'company'
+                        ? isDark
+                          ? 'bg-[#0000FF]/20 text-[#8899FF]'
+                          : 'bg-[#0000FF]/10 text-[#0000FF]'
+                        : isDark
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {isCompanyMember ? (
+                      <>
+                        <Building2 className="h-3 w-3" />
+                        <span>{isAr ? 'عضو شركة' : 'Team Member'}</span>
+                      </>
+                    ) : accountType === 'company' ? (
+                      <>
+                        <Building2 className="h-3 w-3" />
+                        <span>{isAr ? 'حساب شركة' : 'Company Account'}</span>
+                      </>
+                    ) : (
+                      <>
+                        <User className="h-3 w-3" />
+                        <span>{isAr ? 'حساب سولو' : 'Solo Account'}</span>
+                      </>
+                    )}
+                  </span>
+                  <span
+                    className={`rounded-full border px-2 py-0.5 text-[10px] font-bold ${
+                      isDark
+                        ? 'border-white/10 bg-white/[0.05] text-zinc-300'
+                        : 'border-slate-200 bg-slate-100 text-slate-600'
+                    }`}
+                  >
+                    {providerLabel}
+                  </span>
+                </div>
+                <div className={`mt-1 flex flex-wrap items-center gap-x-3 gap-y-0.5 text-xs ${mutedText}`}>
+                  <span dir="ltr">@{currentUsername}</span>
+                  <span className="opacity-40">•</span>
+                  <span dir="ltr" className="truncate">
+                    {currentEmail}
+                  </span>
+                </div>
+              </div>
             </div>
-          </div>
-          <div className="text-end">
-            <span className={`text-[14px] ${valueText}`}>
-              {subscription.planName}
-            </span>
-            {subscription.status === 'cancelled' && (
-              <span className={`ms-2 text-[12px] ${mutedText}`}>
-                ({isAr ? 'ملغاة' : 'Cancelled'})
-              </span>
+
+            {/* Active Plan Summary Pill (hidden for company-managed employees; shows company badge instead) */}
+            {isCompanyMember ? (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 sm:flex-col sm:items-end sm:gap-1 ${innerSurface}`}
+              >
+                <div className="flex items-center gap-2">
+                  <Building2 className="h-3.5 w-3.5 text-[#0000FF]" />
+                  <span className="text-xs font-extrabold">
+                    {memberPolicy?.companyName || currentWorkspace}
+                  </span>
+                </div>
+                <span className={`text-[11px] ${mutedText}`}>
+                  {isAr ? 'حساب مُدار بواسطة الشركة' : 'Managed by your company'}
+                </span>
+              </div>
+            ) : (
+              <div
+                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 sm:flex-col sm:items-end sm:gap-1 ${innerSurface}`}
+              >
+                <div className="flex items-center gap-2">
+                  <Sparkles className="h-3.5 w-3.5 text-[#0000FF]" />
+                  <span className="text-xs font-extrabold">{subscription.planName}</span>
+                  <span
+                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      subscription.status === 'cancelled'
+                        ? isDark
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-amber-100 text-amber-800'
+                        : isDark
+                        ? 'bg-emerald-500/15 text-emerald-300'
+                        : 'bg-emerald-100 text-emerald-700'
+                    }`}
+                  >
+                    {subscription.status === 'cancelled'
+                      ? isAr
+                        ? 'ملغاة'
+                        : 'Cancelled'
+                      : isAr
+                      ? 'نشط'
+                      : 'Active'}
+                  </span>
+                </div>
+                <span className={`text-[11px] ${mutedText}`}>
+                  {subscription.priceLabel}
+                </span>
+              </div>
             )}
           </div>
-        </div>
+        </section>
 
-        {/* 5. Plan Expiry Date */}
-        <div className={`flex flex-wrap items-center justify-between gap-4 border-b py-5 ${divider}`}>
-          <div>
-            <div className="text-[14px] font-semibold">
-              {isAr ? 'تاريخ الانتهاء' : 'Plan expiry'}
-            </div>
-            <div className={`mt-1 text-[13px] ${mutedText}`}>
-              {subscription.autoRenew && subscription.status === 'active'
-                ? isAr
-                  ? 'موعد التجديد القادم لخطتك الحالية'
-                  : 'Next renewal date for your current plan'
-                : isAr
-                ? 'موعد انتهاء خطتك الحالية'
-                : 'When your current plan expires'}
-            </div>
-          </div>
-          <span className={`text-[14px] ${valueText}`}>{formattedExpiry}</span>
-        </div>
-
-        {/* 6. Auto-Renewal */}
-        <div className={`flex flex-wrap items-center justify-between gap-4 border-b py-5 ${divider}`}>
-          <div>
-            <div className="text-[14px] font-semibold">
-              {isAr ? 'التجديد التلقائي' : 'Auto-renewal'}
-            </div>
-            <div className={`mt-1 text-[13px] ${mutedText}`}>
-              {isAr
-                ? 'تجديد الاشتراك تلقائياً عند انتهاء الفترة'
-                : 'Automatically renew when the billing period ends'}
-            </div>
-          </div>
-
-          <div className="flex items-center gap-3">
-            <span className={`text-[13px] ${mutedText}`}>
-              {subscription.autoRenew
-                ? isAr
-                  ? 'مفعّل'
-                  : 'On'
-                : isAr
-                ? 'متوقف'
-                : 'Off'}
-            </span>
-            <button
-              type="button"
-              role="switch"
-              aria-checked={subscription.autoRenew}
-              disabled={subscription.status === 'cancelled'}
-              onClick={handleToggleAutoRenew}
-              className={`relative inline-flex h-5.5 w-10 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
-                subscription.autoRenew
-                  ? isDark
-                    ? 'bg-white'
-                    : 'bg-slate-900'
-                  : isDark
-                  ? 'bg-white/15'
-                  : 'bg-slate-200'
-              }`}
-              title={isAr ? 'تبديل التجديد التلقائي' : 'Toggle auto-renewal'}
-            >
+        {/* ==================== 2. ACCOUNT & WORKSPACE DETAILS ==================== */}
+        <section className={`overflow-hidden rounded-2xl border ${cardSurface}`}>
+          <div className={`flex items-center justify-between border-b px-5 py-4 ${divider}`}>
+            <div className="flex items-center gap-3">
               <span
-                className={`inline-block h-4 w-4 transform rounded-full transition-transform ${
-                  subscription.autoRenew
-                    ? `${isDark ? 'bg-black' : 'bg-white'} ${
-                        isAr ? '-translate-x-5' : 'translate-x-5'
-                      }`
-                    : `${isDark ? 'bg-zinc-300' : 'bg-white'} ${
-                        isAr ? '-translate-x-1' : 'translate-x-1'
-                      }`
+                className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                  isDark ? 'bg-[#0000FF]/20 text-[#8899FF]' : 'bg-[#0000FF]/10 text-[#0000FF]'
                 }`}
-              />
-            </button>
+              >
+                <User className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-extrabold tracking-tight">
+                  {isAr ? 'بيانات الحساب' : 'Account Details'}
+                </h3>
+                <p className={`text-[11px] ${mutedText}`}>
+                  {isAr
+                    ? 'معلومات حسابك المسجّلة في النظام.'
+                    : 'Your registered account details.'}
+                </p>
+              </div>
+            </div>
           </div>
-        </div>
 
-        {/* 7. Cancel / Resume Subscription */}
-        <div className={`flex flex-wrap items-center justify-between gap-4 border-b py-5 ${divider}`}>
           <div>
-            <div className="text-[14px] font-semibold">
-              {isAr ? 'إلغاء الاشتراك' : 'Cancel subscription'}
-            </div>
-            <div className={`mt-1 text-[13px] ${mutedText}`}>
-              {subscription.status === 'cancelled'
-                ? isAr
-                  ? `سيظل اشتراكك فعالاً حتى ${formattedExpiry}`
-                  : `Your plan remains active until ${formattedExpiry}`
-                : isAr
-                ? 'إيقاف اشتراكك بنهاية الفترة الحالية'
-                : 'End your subscription at the end of the current period'}
+            {renderAccountRow({
+              icon: User,
+              title: isAr ? 'الاسم الكامل' : 'Full Name',
+              subtitle: isAr ? 'الاسم المرتبط بحسابك الشخصي' : 'The name displayed on your account',
+              displayValue: currentFullName,
+            })}
+
+            {renderAccountRow({
+              icon: AtSign,
+              title: isAr ? 'اسم المستخدم' : 'Username',
+              subtitle: isAr
+                ? 'معرّفك الفريد على CustomEsign'
+                : 'Your unique handle on CustomEsign',
+              displayValue: `@${currentUsername}`,
+              ltr: true,
+            })}
+
+            {renderAccountRow({
+              icon: Mail,
+              title: isAr ? 'البريد الإلكتروني' : 'Email Address',
+              subtitle: isAr
+                ? 'الإيميل الأساسي لتسجيل الدخول ومزامنة التوقيعات'
+                : 'Primary email for sign-in and database sync',
+              displayValue: currentEmail,
+              ltr: true,
+              isLast: isCompanyMember,
+            })}
+
+            {!isCompanyMember &&
+              renderAccountRow({
+                icon: Building2,
+                title: isAr ? 'اسم الشركة / مساحة العمل' : 'Company / Workspace',
+                subtitle: isAr
+                  ? 'يظهر في إيميلات دعوة الموظفين وفي التوقيعات'
+                  : 'Shown on team invitation emails and workspace signatures',
+                displayValue: currentWorkspace,
+                isLast: true,
+              })}
+          </div>
+        </section>
+
+        {/* ==================== 3. SUBSCRIPTION & BILLING (Hidden for company employees) ==================== */}
+        {!isCompanyMember && (
+          <section className={`overflow-hidden rounded-2xl border ${cardSurface}`}>
+          <div className={`flex items-center justify-between border-b px-5 py-4 ${divider}`}>
+            <div className="flex items-center gap-3">
+              <span
+                className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                  isDark ? 'bg-[#0000FF]/20 text-[#8899FF]' : 'bg-[#0000FF]/10 text-[#0000FF]'
+                }`}
+              >
+                <CreditCard className="h-4 w-4" />
+              </span>
+              <div>
+                <h3 className="text-sm font-extrabold tracking-tight">
+                  {isAr ? 'الاشتراك والفوترة' : 'Subscription & Billing'}
+                </h3>
+                <p className={`text-[11px] ${mutedText}`}>
+                  {isAr
+                    ? 'إدارة خطتك الحالية وموعد التجديد وإعدادات الفوترة.'
+                    : 'Review your active plan, renewal date, and billing preferences.'}
+                </p>
+              </div>
             </div>
           </div>
 
-          {subscription.status === 'cancelled' ? (
-            <button
-              type="button"
-              onClick={handleResumeSubscription}
-              className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition ${
-                isDark
-                  ? 'border-white/15 text-white hover:bg-white/[0.08]'
-                  : 'border-slate-300 text-slate-900 hover:bg-slate-100'
-              }`}
-            >
-              {isAr ? 'إعادة التفعيل' : 'Resume'}
-            </button>
-          ) : (
-            <button
-              type="button"
-              onClick={() => setCancelModalOpen(true)}
-              className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition ${
-                isDark
-                  ? 'border-white/15 text-[#E4E6EB] hover:bg-white/[0.07]'
-                  : 'border-slate-300 text-slate-700 hover:bg-slate-100'
-              }`}
-            >
-              {isAr ? 'إلغاء الاشتراك' : 'Cancel'}
-            </button>
-          )}
-        </div>
+          <div className="p-5 space-y-4">
+            {/* Highlighted Plan Grid */}
+            <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+              <div className={`rounded-2xl border p-4 ${innerSurface}`}>
+                <div className="flex items-center justify-between gap-2">
+                  <span className={`text-[11px] font-semibold ${mutedText}`}>
+                    {isAr ? 'الخطة الحالية' : 'Current Plan'}
+                  </span>
+                  <span
+                    className={`inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                      subscription.status === 'cancelled'
+                        ? isDark
+                          ? 'bg-amber-500/15 text-amber-300'
+                          : 'bg-amber-100 text-amber-800'
+                        : isDark
+                        ? 'bg-[#0000FF]/20 text-[#8899FF]'
+                        : 'bg-[#0000FF]/10 text-[#0000FF]'
+                    }`}
+                  >
+                    <CheckCircle2 className="h-3 w-3" />
+                    {subscription.status === 'cancelled'
+                      ? isAr
+                        ? 'ملغاة'
+                        : 'Cancelled'
+                      : isAr
+                      ? 'نشط'
+                      : 'Active'}
+                  </span>
+                </div>
+                <div className="mt-2 flex items-baseline gap-2">
+                  <span className="text-lg font-extrabold">{subscription.planName}</span>
+                  <span className={`text-xs font-medium ${mutedText}`}>
+                    {subscription.priceLabel}
+                  </span>
+                </div>
+              </div>
 
-        {/* 8. Delete Account (Bottom — spacious separation like screenshot) */}
-        <div className="mt-12 flex flex-wrap items-center justify-between gap-4 pt-2">
-          <div>
-            <div className="text-[14px] font-semibold">
-              {isAr ? 'حذف الحساب' : 'Delete account'}
+              <div className={`rounded-2xl border p-4 ${innerSurface}`}>
+                <div className="flex items-center gap-1.5">
+                  <CalendarClock className={`h-3.5 w-3.5 ${mutedText}`} />
+                  <span className={`text-[11px] font-semibold ${mutedText}`}>
+                    {accountType === 'company'
+                      ? isAr
+                        ? 'حد المستخدمين في الباقة'
+                        : 'Team Seat Allowance'
+                      : subscription.autoRenew && subscription.status === 'active'
+                      ? isAr
+                        ? 'موعد التجديد القادم'
+                        : 'Next Renewal Date'
+                      : isAr
+                      ? 'تاريخ انتهاء الخطة'
+                      : 'Plan Expiry Date'}
+                  </span>
+                </div>
+                {accountType === 'company' ? (
+                  <div className="mt-2 flex items-baseline gap-2">
+                    <span className="text-lg font-extrabold">
+                      {isAr
+                        ? `${subscription.userSeatLimit} مستخدم`
+                        : `${subscription.userSeatLimit} Users`}
+                    </span>
+                    <span className={`text-[11px] ${mutedText}`}>· {formattedExpiry}</span>
+                  </div>
+                ) : (
+                  <div className="mt-2 text-lg font-extrabold">{formattedExpiry}</div>
+                )}
+              </div>
             </div>
-            <div className={`mt-1 text-[13px] ${mutedText}`}>
-              {isAr
-                ? 'حذف حسابك وبياناته نهائياً'
-                : 'Permanently delete your account and data'}
+
+            {/* Company Plan Tier Switcher (for Company accounts to adjust seat limit) */}
+            {accountType === 'company' && (
+              <div className={`rounded-2xl border p-4 ${innerSurface}`}>
+                <div className="mb-3 flex items-center justify-between gap-2">
+                  <div className="flex items-center gap-2 text-xs font-extrabold">
+                    <Users className="h-3.5 w-3.5 text-[#0000FF]" />
+                    <span>
+                      {isAr
+                        ? 'تغيير باقة الشركة (حد عدد المستخدمين)'
+                        : 'Company Plan Tiers (User Seat Limits)'}
+                    </span>
+                  </div>
+                  {updatingPlan && <Loader2 className="h-3.5 w-3.5 animate-spin text-[#0000FF]" />}
+                </div>
+                <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
+                  {COMPANY_PLAN_TIERS.map((tier) => {
+                    const isCurrent = subscription.planName === tier.planName;
+                    return (
+                      <button
+                        key={tier.planName}
+                        type="button"
+                        disabled={updatingPlan || isCurrent}
+                        onClick={() => void handleSelectCompanyPlan(tier)}
+                        className={`rounded-xl border p-3 text-start transition ${
+                          isCurrent
+                            ? 'border-[#0000FF] bg-[#0000FF]/12 ring-1 ring-[#0000FF]/40'
+                            : isDark
+                            ? 'border-white/[0.08] bg-[#15161B] hover:border-white/20'
+                            : 'border-slate-200 bg-white hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between gap-1">
+                          <span className="text-xs font-extrabold">{tier.planName}</span>
+                          {isCurrent && <Check className="h-3.5 w-3.5 text-[#0000FF]" />}
+                        </div>
+                        <div className="mt-1 text-sm font-extrabold text-[#0000FF]">
+                          {isAr ? `حتى ${tier.seatLimit} مستخدم` : `Up to ${tier.seatLimit} users`}
+                        </div>
+                        <div className={`mt-0.5 text-[11px] ${mutedText}`}>
+                          {isAr ? tier.priceLabelAr : tier.priceLabel}
+                        </div>
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            )}
+
+            {/* Auto-Renewal Row */}
+            <div
+              className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 ${innerSurface}`}
+            >
+              <div className="flex items-center gap-3">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border ${iconBox}`}
+                >
+                  <RefreshCw className="h-4 w-4" />
+                </span>
+                <div>
+                  <div className="text-[13px] font-bold">
+                    {isAr ? 'التجديد التلقائي' : 'Auto-renewal'}
+                  </div>
+                  <div className={`mt-0.5 text-[11px] ${mutedText}`}>
+                    {isAr
+                      ? 'تجديد اشتراكك تلقائيًا في نهاية كل فترة فوترة'
+                      : 'Automatically renew when the billing cycle ends'}
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex items-center gap-3">
+                <span className={`text-xs font-semibold ${mutedText}`}>
+                  {subscription.autoRenew
+                    ? isAr
+                      ? 'مفعّل'
+                      : 'On'
+                    : isAr
+                    ? 'متوقف'
+                    : 'Off'}
+                </span>
+                <button
+                  type="button"
+                  role="switch"
+                  aria-checked={subscription.autoRenew}
+                  disabled={subscription.status === 'cancelled'}
+                  onClick={handleToggleAutoRenew}
+                  className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors disabled:cursor-not-allowed disabled:opacity-40 ${
+                    subscription.autoRenew
+                      ? 'bg-[#0000FF]'
+                      : isDark
+                      ? 'bg-white/15'
+                      : 'bg-slate-300'
+                  }`}
+                  title={isAr ? 'تبديل التجديد التلقائي' : 'Toggle auto-renewal'}
+                >
+                  <span
+                    className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform ${
+                      subscription.autoRenew
+                        ? isAr
+                          ? '-translate-x-5.5'
+                          : 'translate-x-5.5'
+                        : isAr
+                        ? '-translate-x-1'
+                        : 'translate-x-1'
+                    }`}
+                  />
+                </button>
+              </div>
+            </div>
+
+            {/* Cancel / Resume Row */}
+            <div
+              className={`flex flex-wrap items-center justify-between gap-4 rounded-2xl border px-4 py-3.5 ${innerSurface}`}
+            >
+              <div>
+                <div className="text-[13px] font-bold">
+                  {subscription.status === 'cancelled'
+                    ? isAr
+                      ? 'إعادة تفعيل الاشتراك'
+                      : 'Resume subscription'
+                    : isAr
+                    ? 'إلغاء الاشتراك'
+                    : 'Cancel subscription'}
+                </div>
+                <div className={`mt-0.5 text-[11px] ${mutedText}`}>
+                  {subscription.status === 'cancelled'
+                    ? isAr
+                      ? `سيظل اشتراكك فعالاً حتى ${formattedExpiry}`
+                      : `Your plan remains active until ${formattedExpiry}`
+                    : isAr
+                    ? 'إيقاف اشتراكك بنهاية الفترة الحالية بدون خصم إضافي'
+                    : 'End your subscription at the close of the current period'}
+                </div>
+              </div>
+
+              {subscription.status === 'cancelled' ? (
+                <button
+                  type="button"
+                  onClick={handleResumeSubscription}
+                  className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-[#0000FF] px-4 text-xs font-bold text-white shadow-sm shadow-[#0000FF]/25 transition hover:bg-[#0000D6]"
+                >
+                  {isAr ? 'إعادة التفعيل' : 'Resume Plan'}
+                </button>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => setCancelModalOpen(true)}
+                  className={`inline-flex h-9 items-center rounded-xl border px-4 text-xs font-bold transition ${
+                    isDark
+                      ? 'border-white/10 bg-white/[0.04] text-zinc-200 hover:bg-white/[0.08]'
+                      : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
+                  }`}
+                >
+                  {isAr ? 'إلغاء الاشتراك' : 'Cancel Plan'}
+                </button>
+              )}
             </div>
           </div>
+        </section>
+        )}
 
-          <button
-            type="button"
-            onClick={() => {
-              setDeleteConfirmText('');
-              setDeleteModalOpen(true);
-            }}
-            className={`rounded-full px-5 py-1.5 text-[13px] font-medium transition ${
+        {/* ==================== 4. DANGER ZONE (Hidden for company employees) ==================== */}
+        {!isCompanyMember && (
+          <section
+            className={`overflow-hidden rounded-2xl border ${
               isDark
-                ? 'bg-[#3A1619] text-[#F87171] hover:bg-[#4C1D21]'
-                : 'bg-rose-50 text-rose-600 hover:bg-rose-100'
+                ? 'border-rose-500/25 bg-rose-500/[0.04]'
+                : 'border-rose-200/90 bg-rose-50/40'
             }`}
           >
-            {isAr ? 'حذف' : 'Delete'}
-          </button>
-        </div>
+            <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-center">
+              <div className="flex items-start gap-3.5">
+                <span
+                  className={`flex h-9 w-9 shrink-0 items-center justify-center rounded-xl ${
+                    isDark
+                      ? 'bg-rose-500/15 text-rose-400'
+                      : 'bg-rose-100 text-rose-600'
+                  }`}
+                >
+                  <ShieldAlert className="h-4.5 w-4.5" />
+                </span>
+                <div>
+                  <h3 className="text-sm font-extrabold text-rose-500">
+                    {isAr ? 'حذف الحساب نهائيًا' : 'Delete Account'}
+                  </h3>
+                  <p className={`mt-0.5 text-xs leading-relaxed ${mutedText}`}>
+                    {isAr
+                      ? 'سيؤدي هذا إلى حذف حسابك وتوقيعاتك المحفوظة نهائيًا ولا يمكن التراجع عنه.'
+                      : 'Permanently delete your account and all saved signature data. This cannot be undone.'}
+                  </p>
+                </div>
+              </div>
+
+              <button
+                type="button"
+                onClick={() => {
+                  setDeleteConfirmText('');
+                  setDeleteModalOpen(true);
+                }}
+                className={`inline-flex h-9 shrink-0 items-center justify-center gap-1.5 rounded-xl border px-4 text-xs font-bold transition ${
+                  isDark
+                    ? 'border-rose-500/35 bg-rose-500/15 text-rose-300 hover:bg-rose-500/25'
+                    : 'border-rose-200 bg-white text-rose-600 hover:bg-rose-600 hover:text-white'
+                }`}
+              >
+                <Trash2 className="h-3.5 w-3.5" />
+                <span>{isAr ? 'حذف الحساب' : 'Delete Account'}</span>
+              </button>
+            </div>
+          </section>
+        )}
       </div>
 
-      {/* Minimal Cancel Subscription Confirmation Modal */}
+      {/* ==================== CANCEL SUBSCRIPTION MODAL ==================== */}
       {cancelModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/65 p-4 backdrop-blur-sm"
+          onClick={() => setCancelModalOpen(false)}
+        >
           <div
-            className={`anim-alert-enter w-full max-w-sm rounded-2xl border p-6 shadow-2xl ${
+            onClick={(e) => e.stopPropagation()}
+            className={`anim-alert-enter w-full max-w-sm rounded-3xl border p-6 shadow-2xl ${
               isDark
-                ? 'border-white/10 bg-[#141519] text-white'
+                ? 'border-white/10 bg-[#14151B] text-white'
                 : 'border-slate-200 bg-white text-slate-900'
             }`}
           >
-            <h3 className="text-base font-semibold">
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-amber-500/15 text-amber-500">
+              <CreditCard className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-extrabold">
               {isAr ? 'إلغاء الاشتراك؟' : 'Cancel subscription?'}
             </h3>
-            <p className={`mt-2 text-[13px] leading-relaxed ${mutedText}`}>
+            <p className={`mt-1.5 text-xs leading-relaxed ${mutedText}`}>
               {isAr
-                ? `سيتوقف التجديد التلقائي فوراً وتستمر خطتك حتى ${formattedExpiry}.`
-                : `Auto-renewal will stop immediately and your plan stays active until ${formattedExpiry}.`}
+                ? `سيتوقف التجديد التلقائي فورًا وتستمر خطتك نشطة حتى ${formattedExpiry}.`
+                : `Auto-renewal will stop immediately and your plan remains active until ${formattedExpiry}.`}
             </p>
             <div className="mt-6 flex items-center justify-end gap-2">
               <button
                 type="button"
                 onClick={() => setCancelModalOpen(false)}
-                className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition ${
+                className={`h-9 rounded-xl border px-4 text-xs font-bold transition ${
                   isDark
-                    ? 'border-white/15 text-zinc-300 hover:bg-white/[0.06]'
-                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
-                {isAr ? 'تراجع' : 'Keep plan'}
+                {isAr ? 'تراجع' : 'Keep Plan'}
               </button>
               <button
                 type="button"
                 onClick={handleConfirmCancelSubscription}
-                className={`rounded-full px-4 py-1.5 text-[13px] font-medium transition ${
-                  isDark
-                    ? 'bg-white text-black hover:bg-zinc-200'
-                    : 'bg-slate-900 text-white hover:bg-slate-800'
-                }`}
+                className="h-9 rounded-xl bg-[#0000FF] px-4 text-xs font-bold text-white shadow-sm shadow-[#0000FF]/25 transition hover:bg-[#0000D6]"
               >
-                {isAr ? 'تأكيد الإلغاء' : 'Confirm cancel'}
+                {isAr ? 'تأكيد الإلغاء' : 'Confirm Cancel'}
               </button>
             </div>
           </div>
         </div>
       )}
 
-      {/* Minimal Delete Account Confirmation Modal */}
+      {/* ==================== DELETE ACCOUNT MODAL ==================== */}
       {deleteModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/75 p-4 backdrop-blur-xs">
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
+          onClick={() => !isDeleting && setDeleteModalOpen(false)}
+        >
           <div
-            className={`anim-alert-enter w-full max-w-sm rounded-2xl border p-6 shadow-2xl ${
+            onClick={(e) => e.stopPropagation()}
+            className={`anim-alert-enter w-full max-w-sm rounded-3xl border p-6 shadow-2xl ${
               isDark
-                ? 'border-white/10 bg-[#141519] text-white'
+                ? 'border-white/10 bg-[#14151B] text-white'
                 : 'border-slate-200 bg-white text-slate-900'
             }`}
           >
-            <h3 className="text-base font-semibold">
-              {isAr ? 'حذف الحساب نهائياً' : 'Delete account permanently'}
+            <div className="flex h-11 w-11 items-center justify-center rounded-2xl bg-rose-500/15 text-rose-500">
+              <Trash2 className="h-5 w-5" />
+            </div>
+            <h3 className="mt-4 text-base font-extrabold">
+              {isAr ? 'حذف الحساب نهائيًا' : 'Delete account permanently'}
             </h3>
-            <p className={`mt-2 text-[13px] leading-relaxed ${mutedText}`}>
+            <p className={`mt-1.5 text-xs leading-relaxed ${mutedText}`}>
               {isAr
                 ? 'لا يمكن التراجع عن هذا الإجراء. اكتب DELETE للتأكيد:'
                 : 'This action cannot be undone. Type DELETE to confirm:'}
@@ -601,17 +856,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               onChange={(e) => setDeleteConfirmText(e.target.value)}
               placeholder="DELETE"
               dir="ltr"
-              className={`mt-3 w-full rounded-xl border px-3.5 py-2 text-sm outline-none transition ${inlineInputClass}`}
+              className={`mt-3 h-10 w-full rounded-xl border px-3.5 text-xs font-bold outline-none transition ${inlineInputClass}`}
             />
             <div className="mt-5 flex items-center justify-end gap-2">
               <button
                 type="button"
                 disabled={isDeleting}
                 onClick={() => setDeleteModalOpen(false)}
-                className={`rounded-full border px-4 py-1.5 text-[13px] font-medium transition ${
+                className={`h-9 rounded-xl border px-4 text-xs font-bold transition ${
                   isDark
-                    ? 'border-white/15 text-zinc-300 hover:bg-white/[0.06]'
-                    : 'border-slate-200 text-slate-700 hover:bg-slate-50'
+                    ? 'border-white/10 bg-white/[0.04] text-zinc-300 hover:bg-white/[0.08]'
+                    : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-50'
                 }`}
               >
                 {isAr ? 'إلغاء' : 'Cancel'}
@@ -620,10 +875,10 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                 type="button"
                 disabled={deleteConfirmText.trim().toUpperCase() !== 'DELETE' || isDeleting}
                 onClick={handleConfirmDeleteAccount}
-                className="inline-flex items-center gap-1.5 rounded-full bg-[#3A1619] px-4 py-1.5 text-[13px] font-medium text-[#F87171] transition hover:bg-[#4C1D21] disabled:cursor-not-allowed disabled:opacity-40"
+                className="inline-flex h-9 items-center gap-1.5 rounded-xl bg-rose-600 px-4 text-xs font-bold text-white transition hover:bg-rose-500 disabled:cursor-not-allowed disabled:opacity-40"
               >
                 {isDeleting && <Loader2 className="h-3.5 w-3.5 animate-spin" />}
-                <span>{isAr ? 'حذف' : 'Delete'}</span>
+                <span>{isAr ? 'تأكيد الحذف' : 'Delete'}</span>
               </button>
             </div>
           </div>

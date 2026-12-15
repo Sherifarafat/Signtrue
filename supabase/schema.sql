@@ -51,6 +51,107 @@ create policy "Allow public update user_signatures"
   using (true)
   with check (true);
 
+drop policy if exists "Allow public delete user_signatures" on public.user_signatures;
+create policy "Allow public delete user_signatures"
+  on public.user_signatures for delete
+  using (true);
+
+-- Company team users, template assignment policy, and email invite tracking
+create table if not exists public.company_users (
+  id uuid primary key default gen_random_uuid(),
+  company_owner_email text not null,
+  company_name text not null default '',
+  full_name text not null,
+  email text not null,
+  username text not null,
+  allow_template_selection boolean not null default true,
+  assigned_template text not null default 'showcase',
+  invite_token text not null unique,
+  invite_status text not null default 'pending',
+  invited_at timestamptz,
+  joined_at timestamptz,
+  auth_user_id uuid,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  constraint company_users_owner_email_unique unique (company_owner_email, email)
+);
+
+create index if not exists idx_company_users_owner_email
+  on public.company_users (company_owner_email);
+
+create index if not exists idx_company_users_email
+  on public.company_users (email);
+
+create index if not exists idx_company_users_invite_token
+  on public.company_users (invite_token);
+
+alter table public.company_users enable row level security;
+
+drop policy if exists "Allow public read company_users" on public.company_users;
+create policy "Allow public read company_users"
+  on public.company_users for select
+  using (true);
+
+drop policy if exists "Allow public insert company_users" on public.company_users;
+create policy "Allow public insert company_users"
+  on public.company_users for insert
+  with check (true);
+
+drop policy if exists "Allow public update company_users" on public.company_users;
+create policy "Allow public update company_users"
+  on public.company_users for update
+  using (true)
+  with check (true);
+
+drop policy if exists "Allow public delete company_users" on public.company_users;
+create policy "Allow public delete company_users"
+  on public.company_users for delete
+  using (true);
+
+-- Account profiles storing Solo vs Company account type, plan tier, and user seat limit
+create table if not exists public.user_profiles (
+  id uuid primary key default gen_random_uuid(),
+  auth_user_id uuid unique,
+  email text not null unique,
+  full_name text not null default '',
+  username text not null default '',
+  account_type text not null default 'solo' check (account_type in ('solo', 'company')),
+  company_name text not null default '',
+  plan_name text not null default 'Solo Creator',
+  user_seat_limit integer not null default 0,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
+create index if not exists idx_user_profiles_email
+  on public.user_profiles (email);
+
+create index if not exists idx_user_profiles_auth_user_id
+  on public.user_profiles (auth_user_id);
+
+alter table public.user_profiles enable row level security;
+
+drop policy if exists "Allow public read user_profiles" on public.user_profiles;
+create policy "Allow public read user_profiles"
+  on public.user_profiles for select
+  using (true);
+
+drop policy if exists "Allow public insert user_profiles" on public.user_profiles;
+create policy "Allow public insert user_profiles"
+  on public.user_profiles for insert
+  with check (true);
+
+drop policy if exists "Allow public update user_profiles" on public.user_profiles;
+create policy "Allow public update user_profiles"
+  on public.user_profiles for update
+  using (true)
+  with check (true);
+
+drop policy if exists "Allow public delete user_profiles" on public.user_profiles;
+create policy "Allow public delete user_profiles"
+  on public.user_profiles for delete
+  using (true);
+
 -- Ensure public Storage bucket for avatars, logos, custom icons & animated GIFs
 insert into storage.buckets (id, name, public)
 values ('signatures', 'signatures', true)

@@ -151,8 +151,7 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
   showSignOff: false,
   signOffText: 'Warm regards, Sherif',
   showAvatar: true,
-  avatarUrl:
-    'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=320&h=320&q=85',
+  avatarUrl: '',
   avatarSize: 96,
   avatarShape: 'square',
   avatarAnimation: 'none',

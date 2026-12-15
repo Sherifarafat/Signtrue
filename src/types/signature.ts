@@ -6,13 +6,25 @@ export type AuthMode = 'login' | 'signup';
 
 export type ThemeMode = 'dark' | 'light';
 
+export type AccountType = 'solo' | 'company';
+
+export type PlanName =
+  | 'Solo Creator'
+  | 'Company Starter'
+  | 'Company Business'
+  | 'Company Enterprise'
+  | 'Free'
+  | 'Pro Studio'
+  | 'Team Business';
+
 export interface UserSubscription {
-  planName: 'Free' | 'Pro Studio' | 'Team Business';
+  planName: PlanName;
   priceLabel: string;
   billingCycle: 'monthly' | 'yearly';
   expiresAt: string; // ISO date string
   autoRenew: boolean;
   status: 'active' | 'cancelled' | 'free';
+  userSeatLimit: number; // 0 for Solo; plan-based limit for Company
 }
 
 export interface AuthUser {
@@ -25,6 +37,8 @@ export interface AuthUser {
   role?: string;
   avatarUrl?: string;
   provider?: string;
+  accountType?: AccountType;
+  userSeatLimit?: number;
   subscription?: UserSubscription;
 }
 
@@ -125,4 +139,44 @@ export interface SignatureConfig {
   updatedAt?: string;
   views?: number;
   clicks?: number;
+}
+
+export type CompanyInviteStatus = 'pending' | 'invited' | 'active';
+
+export interface CompanyUser {
+  id: string;
+  companyOwnerEmail: string;
+  companyName: string;
+  fullName: string;
+  email: string;
+  username: string;
+  allowTemplateSelection: boolean;
+  assignedTemplate: TemplateId;
+  inviteToken: string;
+  inviteStatus: CompanyInviteStatus;
+  invitedAt?: string | null;
+  joinedAt?: string | null;
+  authUserId?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface CompanyUserInput {
+  fullName: string;
+  email: string;
+  username: string;
+  allowTemplateSelection: boolean;
+  assignedTemplate: TemplateId;
+}
+
+export interface MemberTemplatePolicy {
+  memberId: string;
+  companyOwnerEmail: string;
+  companyName: string;
+  fullName: string;
+  email: string;
+  username: string;
+  allowTemplateSelection: boolean;
+  assignedTemplate: TemplateId;
+  isInvitedEmployee: boolean;
 }

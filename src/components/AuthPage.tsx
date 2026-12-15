@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   Eye,
   EyeOff,
@@ -12,8 +12,22 @@ import {
   KeyRound,
   ArrowLeft,
   RefreshCw,
+  User,
+  Building2,
 } from 'lucide-react';
-import type { AuthMode, AuthUser, Language, ThemeMode } from '../types/signature';
+import type {
+  AccountType,
+  AuthMode,
+  AuthUser,
+  CompanyUser,
+  Language,
+  ThemeMode,
+} from '../types/signature';
+import {
+  COMPANY_PLAN_TIERS,
+  getCompanyPlanByName,
+  savePendingSignupSelection,
+} from '../utils/userProfilesDb';
 import {
   formatSupabaseAuthError,
   isSupabaseAuthConfigured,
@@ -37,6 +51,7 @@ interface AuthPageProps {
   onAuthSuccess: (user: AuthUser) => void;
   isPasswordRecovery?: boolean;
   onPasswordResetComplete?: () => void;
+  inviteInfo?: CompanyUser | null;
 }
 
 interface FieldErrors {
@@ -86,6 +101,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   onAuthSuccess,
   isPasswordRecovery = false,
   onPasswordResetComplete,
+  inviteInfo = null,
 }) => {
   const isDark = theme === 'dark';
   const isAr = lang === 'ar';
@@ -94,6 +110,10 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   // Onboarding step (1, 2, 3) for Sign Up flow
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [loginMethod, setLoginMethod] = useState<LoginMethod>('password');
+  const [accountType, setAccountType] = useState<AccountType>('solo');
+  const [companyPlanName, setCompanyPlanName] = useState<
+    'Company Starter' | 'Company Business' | 'Company Enterprise'
+  >('Company Business');
 
   // Form state
   const [firstName, setFirstName] = useState('');
@@ -105,7 +125,6 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   // Step 2 & 3 state
   const [workspaceName, setWorkspaceName] = useState('');
-  const [teamSize, setTeamSize] = useState<'Solo' | '2-10' | '11-50' | '50+'>('2-10');
   const [jobTitle, setJobTitle] = useState('');
 
   // Async & status states
@@ -120,6 +139,19 @@ export const AuthPage: React.FC<AuthPageProps> = ({
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [shakeTick, setShakeTick] = useState(0);
   const [toast, setToast] = useState<{ type: 'info' | 'success'; text: string } | null>(null);
+
+  // Pre-fill email & company info when arriving via a company invite link (?invite=...)
+  useEffect(() => {
+    if (!inviteInfo) return;
+    setEmail((prev) => prev || inviteInfo.email);
+    const parts = inviteInfo.fullName.trim().split(/\s+/).filter(Boolean);
+    if (parts[0]) setFirstName((prev) => prev || parts[0]);
+    if (parts.length > 1) setLastName((prev) => prev || parts.slice(1).join(' '));
+    if (inviteInfo.companyName) setWorkspaceName((prev) => prev || inviteInfo.companyName);
+    if (mode === 'login') {
+      setLoginMethod('magic-link');
+    }
+  }, [inviteInfo, mode]);
 
   const isBusy = isSubmitting || oauthLoading !== null || isResetSending;
 
@@ -153,6 +185,12 @@ export const AuthPage: React.FC<AuthPageProps> = ({
 
   const handleOAuth = async (provider: SupportedOAuthProvider) => {
     if (isBusy) return;
+    if (mode === 'signup') {
+      savePendingSignupSelection(
+        accountType,
+        accountType === 'company' ? companyPlanName : 'Solo Creator'
+      );
+    }
     setAuthError(null);
     setFieldErrors({});
     setOauthLoading(provider);
@@ -333,9 +371,9 @@ export const AuthPage: React.FC<AuthPageProps> = ({
     }
 
     if (step === 2) {
-      if (!workspaceName.trim()) {
+      if (accountType === 'company' && !workspaceName.trim()) {
         setFieldErrors({
-          workspaceName: isAr ? 'أدخل اسم مساحة العمل أو الشركة.' : 'Give your workspace a name.',
+          workspaceName: isAr ? 'أدخل اسم الشركة.' : 'Enter your company name.',
         });
         setShakeTick((k) => k + 1);
         return;
@@ -345,17 +383,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
       return;
     }
 
-    // Step 3: Create real Supabase account with full metadata
+    // Step 3: Create real Supabase account with full metadata + DB user_profile
     setIsSubmitting(true);
     try {
+      const selectedTier = getCompanyPlanByName(companyPlanName);
       const result = await signUpWithEmailPassword({
         email: email.trim(),
         password,
         firstName: firstName.trim(),
         lastName: lastName.trim(),
-        workspaceName: workspaceName.trim(),
-        teamSize,
-        role: jobTitle.trim() || 'Founder',
+        workspaceName:
+          workspaceName.trim() ||
+          (accountType === 'solo' ? `${firstName.trim()} Studio` : 'My Company'),
+        teamSize: accountType === 'solo' ? 'Solo' : `${selectedTier.seatLimit} seats`,
+        role:
+          jobTitle.trim() || (accountType === 'solo' ? 'Creator' : 'Company Admin'),
+        accountType,
+        planName: accountType === 'company' ? selectedTier.planName : 'Solo Creator',
+        userSeatLimit: accountType === 'company' ? selectedTier.seatLimit : 0,
       });
 
       if (result.needsEmailConfirmation) {
@@ -709,6 +754,24 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   </p>
                 </div>
 
+                {/* Company Invite Welcome Banner */}
+                {inviteInfo && !isPasswordRecovery && (
+                  <div
+                    className={`mt-5 flex items-start gap-2.5 rounded-xl border px-3.5 py-3 text-xs leading-relaxed ${
+                      isDark
+                        ? 'border-[#0000FF]/40 bg-[#0000FF]/12 text-blue-100'
+                        : 'border-[#0000FF]/25 bg-[#0000FF]/5 text-slate-800'
+                    }`}
+                  >
+                    <Mail className="mt-0.5 h-4 w-4 shrink-0 text-[#0000FF]" />
+                    <span>
+                      {isAr
+                        ? `تمت دعوتك من شركة ${inviteInfo.companyName || 'فريقك'} (@${inviteInfo.username}) لإنشاء توقيعك الرسمي. سجّل الدخول ببريدك ${inviteInfo.email} للمتابعة.`
+                        : `Invited by ${inviteInfo.companyName || 'your company'} (@${inviteInfo.username}) to create your official signature. Sign in with ${inviteInfo.email} to continue.`}
+                    </span>
+                  </div>
+                )}
+
                 {/* Config Notice if .env.local keys are missing */}
                 {!supabaseReady && (
                   <div
@@ -739,6 +802,106 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                   >
                     <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" />
                     <span>{authError}</span>
+                  </div>
+                )}
+
+                {/* Account Type Selector on Sign Up (Step 1): Solo vs Company */}
+                {!isPasswordRecovery && mode === 'signup' && step === 1 && (
+                  <div className="mt-6">
+                    <div className={`mb-2 text-[12px] font-semibold ${labelBase}`}>
+                      {isAr ? 'اختر نوع الحساب' : 'Choose your account type'}
+                    </div>
+                    <div className="grid grid-cols-2 gap-3">
+                      <button
+                        type="button"
+                        onClick={() => setAccountType('solo')}
+                        className={`group relative rounded-2xl border p-3.5 text-start transition-all ${
+                          accountType === 'solo'
+                            ? isDark
+                              ? 'border-[#0000FF] bg-[#0000FF]/14 ring-1 ring-[#0000FF]/50'
+                              : 'border-[#0000FF] bg-[#0000FF]/[0.06] ring-1 ring-[#0000FF]/35'
+                            : isDark
+                            ? 'border-white/[0.1] bg-[#141418] hover:border-white/20'
+                            : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                              accountType === 'solo'
+                                ? 'bg-[#0000FF] text-white'
+                                : isDark
+                                ? 'bg-white/[0.06] text-zinc-300'
+                                : 'bg-white text-slate-600'
+                            }`}
+                          >
+                            <User className="h-4 w-4" />
+                          </span>
+                          {accountType === 'solo' && (
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0000FF] text-white">
+                              <Check className="h-3 w-3 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2.5 text-[13px] font-extrabold">
+                          {isAr ? 'حساب سولو (Solo)' : 'Solo / Creator'}
+                        </div>
+                        <p
+                          className={`mt-0.5 text-[11px] leading-snug ${
+                            isDark ? 'text-zinc-400' : 'text-slate-500'
+                          }`}
+                        >
+                          {isAr
+                            ? 'للإنفلونسرز والأفراد — كل أدوات التوقيع بدون إدارة فريق'
+                            : 'For influencers & individuals — full signature studio'}
+                        </p>
+                      </button>
+
+                      <button
+                        type="button"
+                        onClick={() => setAccountType('company')}
+                        className={`group relative rounded-2xl border p-3.5 text-start transition-all ${
+                          accountType === 'company'
+                            ? isDark
+                              ? 'border-[#0000FF] bg-[#0000FF]/14 ring-1 ring-[#0000FF]/50'
+                              : 'border-[#0000FF] bg-[#0000FF]/[0.06] ring-1 ring-[#0000FF]/35'
+                            : isDark
+                            ? 'border-white/[0.1] bg-[#141418] hover:border-white/20'
+                            : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                        }`}
+                      >
+                        <div className="flex items-center justify-between">
+                          <span
+                            className={`flex h-8 w-8 items-center justify-center rounded-xl ${
+                              accountType === 'company'
+                                ? 'bg-[#0000FF] text-white'
+                                : isDark
+                                ? 'bg-white/[0.06] text-zinc-300'
+                                : 'bg-white text-slate-600'
+                            }`}
+                          >
+                            <Building2 className="h-4 w-4" />
+                          </span>
+                          {accountType === 'company' && (
+                            <span className="flex h-5 w-5 items-center justify-center rounded-full bg-[#0000FF] text-white">
+                              <Check className="h-3 w-3 stroke-[3]" />
+                            </span>
+                          )}
+                        </div>
+                        <div className="mt-2.5 text-[13px] font-extrabold">
+                          {isAr ? 'حساب شركة (Company)' : 'Company / Team'}
+                        </div>
+                        <p
+                          className={`mt-0.5 text-[11px] leading-snug ${
+                            isDark ? 'text-zinc-400' : 'text-slate-500'
+                          }`}
+                        >
+                          {isAr
+                            ? 'إدارة مستخدمي الشركة، تثبيت القالب، واستيراد Excel'
+                            : 'Manage users, company templates & bulk Excel import'}
+                        </p>
+                      </button>
+                    </div>
                   </div>
                 )}
 
@@ -1058,7 +1221,7 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                     </>
                   )}
 
-                  {/* -------- SIGN UP STEP 2: WORKSPACE -------- */}
+                  {/* -------- SIGN UP STEP 2: WORKSPACE / COMPANY PLAN -------- */}
                   {!isPasswordRecovery && mode === 'signup' && step === 2 && (
                     <div className="mt-7 space-y-5">
                       <div
@@ -1066,7 +1229,13 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                         className={fieldErrors.workspaceName ? 'anim-field-shake' : ''}
                       >
                         <label className={`mb-2 block text-[13px] font-medium ${labelBase}`}>
-                          {isAr ? 'اسم مساحة العمل / الشركة' : 'Workspace / Company Name'}
+                          {accountType === 'company'
+                            ? isAr
+                              ? 'اسم الشركة'
+                              : 'Company Name'
+                            : isAr
+                            ? 'اسم البراند الشخصي (اختياري)'
+                            : 'Personal Brand / Handle (Optional)'}
                         </label>
                         <input
                           type="text"
@@ -1075,37 +1244,84 @@ export const AuthPage: React.FC<AuthPageProps> = ({
                             setWorkspaceName(e.target.value);
                             clearFieldError('workspaceName');
                           }}
-                          placeholder={isAr ? 'مثال: Lumina Studio' : 'eg. Lumina Studio'}
+                          placeholder={
+                            accountType === 'company'
+                              ? isAr
+                                ? 'مثال: Lumina Tech'
+                                : 'eg. Lumina Tech'
+                              : isAr
+                              ? 'مثال: Sherif Studio'
+                              : 'eg. Sherif Studio'
+                          }
                           aria-invalid={Boolean(fieldErrors.workspaceName)}
                           className={`w-full rounded-xl border px-4 py-3 text-sm outline-none transition ${getInputClass(Boolean(fieldErrors.workspaceName))}`}
                         />
                         {renderFieldAlert(fieldErrors.workspaceName)}
                       </div>
-                      <div>
-                        <label className={`mb-2 block text-[13px] font-medium ${labelBase}`}>
-                          {isAr ? 'حجم الفريق' : 'Team Size'}
-                        </label>
-                        <div className="grid grid-cols-4 gap-2.5">
-                          {(['Solo', '2-10', '11-50', '50+'] as const).map((sz) => (
-                            <button
-                              key={sz}
-                              type="button"
-                              onClick={() => setTeamSize(sz)}
-                              className={`rounded-xl border py-2.5 text-xs font-bold transition ${
-                                teamSize === sz
-                                  ? isDark
-                                    ? 'border-white bg-white text-black'
-                                    : 'border-purple-600 bg-purple-600 text-white'
-                                  : isDark
-                                  ? 'border-white/10 bg-[#141418] text-zinc-400 hover:text-white'
-                                  : 'border-slate-200 bg-slate-50 text-slate-600 hover:bg-slate-100'
-                              }`}
-                            >
-                              {sz}
-                            </button>
-                          ))}
+
+                      {accountType === 'company' ? (
+                        <div>
+                          <label className={`mb-2 block text-[13px] font-medium ${labelBase}`}>
+                            {isAr
+                              ? 'اختر باقة الشركة (حد عدد المستخدمين)'
+                              : 'Choose Company Plan (User Seat Limit)'}
+                          </label>
+                          <div className="space-y-2.5">
+                            {COMPANY_PLAN_TIERS.map((tier) => {
+                              const selected = companyPlanName === tier.planName;
+                              return (
+                                <button
+                                  key={tier.planName}
+                                  type="button"
+                                  onClick={() => setCompanyPlanName(tier.planName)}
+                                  className={`flex w-full items-center justify-between gap-3 rounded-xl border px-4 py-3 text-start transition ${
+                                    selected
+                                      ? 'border-[#0000FF] bg-[#0000FF]/12 ring-1 ring-[#0000FF]/45'
+                                      : isDark
+                                      ? 'border-white/10 bg-[#141418] hover:border-white/20'
+                                      : 'border-slate-200 bg-slate-50 hover:border-slate-300'
+                                  }`}
+                                >
+                                  <div className="min-w-0">
+                                    <div className="flex items-center gap-2">
+                                      <span className="text-xs font-extrabold">
+                                        {tier.planName}
+                                      </span>
+                                      <span className="rounded-full bg-[#0000FF]/15 px-2 py-0.5 text-[10px] font-bold text-[#7C8CFF]">
+                                        {isAr
+                                          ? `حتى ${tier.seatLimit} مستخدم`
+                                          : `Up to ${tier.seatLimit} users`}
+                                      </span>
+                                    </div>
+                                    <p
+                                      className={`mt-0.5 text-[11px] ${
+                                        isDark ? 'text-zinc-400' : 'text-slate-500'
+                                      }`}
+                                    >
+                                      {isAr ? tier.taglineAr : tier.taglineEn}
+                                    </p>
+                                  </div>
+                                  <span className="shrink-0 text-xs font-bold">
+                                    {isAr ? tier.priceLabelAr : tier.priceLabel}
+                                  </span>
+                                </button>
+                              );
+                            })}
+                          </div>
                         </div>
-                      </div>
+                      ) : (
+                        <div
+                          className={`rounded-xl border p-3.5 text-xs leading-relaxed ${
+                            isDark
+                              ? 'border-white/10 bg-[#141418] text-zinc-300'
+                              : 'border-slate-200 bg-slate-50 text-slate-600'
+                          }`}
+                        >
+                          {isAr
+                            ? 'حساب السولو يفتح لك كل قوالب التوقيع والأنميشن وبيانات السوشيال والتصدير للبريد، بدون قسم إدارة فريق.'
+                            : 'Your Solo account includes every animated signature template, Info & Data controls, and Mail export — built for individuals & creators.'}
+                        </div>
+                      )}
                     </div>
                   )}
 

@@ -68,6 +68,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
   const heroConfig: SignatureConfig = {
     ...DEFAULT_SIGNATURE,
+    avatarUrl: CURATED_AVATARS[0].url,
     template: heroTemplate,
     showBanner: heroTemplate === 'split-brand',
     accentColor:

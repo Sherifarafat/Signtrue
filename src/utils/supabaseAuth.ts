@@ -4,7 +4,8 @@ import {
   type SupabaseClient,
   type User,
 } from '@supabase/supabase-js';
-import type { AuthUser } from '../types/signature';
+import type { AccountType, AuthUser, PlanName } from '../types/signature';
+import { buildSubscriptionForAccount, upsertUserProfileInDb } from './userProfilesDb';
 
 const SUPABASE_URL =
   (import.meta.env.VITE_SUPABASE_URL as string | undefined)?.replace(/\/$/, '') || '';
@@ -100,6 +101,15 @@ export function mapSupabaseUserToAuthUser(sbUser: User): AuthUser {
     (email ? email.split('@')[0]?.toLowerCase().replace(/[^a-z0-9._-]/g, '') : undefined);
   const provider =
     (typeof appMeta.provider === 'string' && appMeta.provider) || 'email';
+  const accountType: AccountType =
+    meta.account_type === 'company' ? 'company' : 'solo';
+  const rawPlan =
+    typeof meta.plan_name === 'string' && meta.plan_name.trim()
+      ? (meta.plan_name.trim() as PlanName)
+      : undefined;
+  const rawSeatLimit =
+    typeof meta.user_seat_limit === 'number' ? meta.user_seat_limit : undefined;
+  const subscription = buildSubscriptionForAccount(accountType, rawPlan, rawSeatLimit);
 
   return {
     id: sbUser.id,
@@ -111,6 +121,9 @@ export function mapSupabaseUserToAuthUser(sbUser: User): AuthUser {
     role,
     avatarUrl,
     provider,
+    accountType,
+    userSeatLimit: subscription.userSeatLimit,
+    subscription,
   };
 }
 
@@ -158,6 +171,9 @@ export interface SignUpPayload {
   workspaceName: string;
   teamSize: string;
   role: string;
+  accountType: AccountType;
+  planName?: PlanName;
+  userSeatLimit?: number;
 }
 
 export async function signUpWithEmailPassword(
@@ -165,6 +181,17 @@ export async function signUpWithEmailPassword(
 ): Promise<{ user: AuthUser | null; needsEmailConfirmation: boolean }> {
   const client = requireClient();
   const fullName = `${payload.firstName.trim()} ${payload.lastName.trim()}`.trim();
+  const subscription = buildSubscriptionForAccount(
+    payload.accountType,
+    payload.planName,
+    payload.userSeatLimit
+  );
+  const derivedUsername =
+    payload.email
+      .trim()
+      .split('@')[0]
+      ?.toLowerCase()
+      .replace(/[^a-z0-9._-]/g, '') || 'user';
 
   const { data, error } = await client.auth.signUp({
     email: payload.email.trim(),
@@ -175,14 +202,32 @@ export async function signUpWithEmailPassword(
         first_name: payload.firstName.trim(),
         last_name: payload.lastName.trim(),
         full_name: fullName,
+        username: derivedUsername,
         workspace_name: payload.workspaceName.trim(),
         team_size: payload.teamSize,
         role: payload.role.trim(),
+        account_type: payload.accountType,
+        plan_name: subscription.planName,
+        user_seat_limit: subscription.userSeatLimit,
       },
     },
   });
 
   if (error) throw error;
+
+  // Persist authoritative account type + plan + seat limit directly to public.user_profiles
+  await upsertUserProfileInDb({
+    authUserId: data.user?.id,
+    email: payload.email.trim(),
+    fullName,
+    username: derivedUsername,
+    accountType: payload.accountType,
+    companyName: payload.workspaceName.trim(),
+    planName: subscription.planName,
+    userSeatLimit: subscription.userSeatLimit,
+  }).catch(() => {
+    // Non-blocking if table isn't ready yet
+  });
 
   if (data.session && data.user) {
     return {
@@ -229,6 +274,7 @@ export async function updateSupabaseUserProfile(updates: {
   firstName: string;
   lastName: string;
   username: string;
+  workspaceName?: string;
 }): Promise<void> {
   const client = getSupabaseClient();
   if (!client) return;
@@ -236,13 +282,17 @@ export async function updateSupabaseUserProfile(updates: {
   if (!data.session) return;
 
   const fullName = `${updates.firstName.trim()} ${updates.lastName.trim()}`.trim();
+  const payload: Record<string, string> = {
+    first_name: updates.firstName.trim(),
+    last_name: updates.lastName.trim(),
+    full_name: fullName,
+    username: updates.username.trim(),
+  };
+  if (updates.workspaceName !== undefined) {
+    payload.workspace_name = updates.workspaceName.trim();
+  }
   const { error } = await client.auth.updateUser({
-    data: {
-      first_name: updates.firstName.trim(),
-      last_name: updates.lastName.trim(),
-      full_name: fullName,
-      username: updates.username.trim(),
-    },
+    data: payload,
   });
   if (error) throw error;
 }

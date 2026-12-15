@@ -21,10 +21,13 @@ import {
   AlertTriangle,
   Save,
   Settings,
+  Users,
+  Lock,
 } from 'lucide-react';
 import type {
   AuthUser,
   Language,
+  MemberTemplatePolicy,
   SignatureConfig,
   TemplateId,
   ThemeMode,
@@ -33,6 +36,7 @@ import { CURATED_AVATARS, TEMPLATE_CATALOG } from '../data/presets';
 import { DeviceEmailPreview } from './DeviceEmailPreview';
 import { InfoDataPanel } from './InfoDataPanel';
 import { SettingsPanel } from './SettingsPanel';
+import { TeamUsersPanel } from './TeamUsersPanel';
 import {
   copyRichSignatureToClipboard,
   generateEmailSignatureHtml,
@@ -65,9 +69,10 @@ interface TeamDashboardProps {
   onSignOut: () => void;
   onUpdateUser: (updated: AuthUser) => void;
   onDeleteAccount: () => Promise<void> | void;
+  memberPolicy?: MemberTemplatePolicy | null;
 }
 
-type DashSection = 'layout' | 'info-data' | 'settings';
+type DashSection = 'layout' | 'info-data' | 'users' | 'settings';
 
 const REAL_USER_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=85';
@@ -244,9 +249,17 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   onSignOut,
   onUpdateUser,
   onDeleteAccount,
+  memberPolicy = null,
 }) => {
   const isDark = theme === 'dark';
   const isAr = lang === 'ar';
+  const isTemplateLocked = Boolean(memberPolicy && !memberPolicy.allowTemplateSelection);
+  const isInvitedEmployee = Boolean(memberPolicy?.isInvitedEmployee);
+  const isCompanyAccount = user?.accountType === 'company';
+  const canManageUsers = isCompanyAccount && !isInvitedEmployee;
+  const companySeatLimit =
+    user?.userSeatLimit ?? user?.subscription?.userSeatLimit ?? (isCompanyAccount ? 25 : 0);
+  const companyPlanName = user?.subscription?.planName || 'Company Business';
 
   const [section, setSection] = useState<DashSection>('layout');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
@@ -254,10 +267,8 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   const [avatarSrc, setAvatarSrc] = useState(user?.avatarUrl || REAL_USER_AVATAR);
 
   useEffect(() => {
-    if (user?.avatarUrl) {
-      setAvatarSrc(user.avatarUrl);
-    }
-  }, [user?.avatarUrl]);
+    setAvatarSrc(user?.avatarUrl || REAL_USER_AVATAR);
+  }, [user?.avatarUrl, user?.email]);
 
   // Layout Preview replay key
   const [replayKey, setReplayKey] = useState(0);
@@ -390,13 +401,30 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   }[] = [
     { id: 'layout', label: isAr ? 'التخطيط' : 'Layout', icon: LayoutGrid },
     { id: 'info-data', label: isAr ? 'البيانات والمعلومات' : 'Info & Data', icon: FileSpreadsheet },
+    ...(canManageUsers
+      ? [{ id: 'users' as DashSection, label: isAr ? 'المستخدمين' : 'Users', icon: Users }]
+      : []),
     { id: 'settings', label: isAr ? 'الإعدادات' : 'Settings', icon: Settings },
   ];
+
+  useEffect(() => {
+    if (!canManageUsers && section === 'users') {
+      setSection('layout');
+    }
+  }, [canManageUsers, section]);
 
   const activeTitle =
     navItems.find((item) => item.id === section)?.label || (isAr ? 'التخطيط' : 'Layout');
 
   const handleSelectTemplate = (tplId: TemplateId, accent: string) => {
+    if (isTemplateLocked && memberPolicy && tplId !== memberPolicy.assignedTemplate) {
+      showToast(
+        isAr
+          ? `تم تثبيت قالب الشركة الافتراضي بواسطة ${memberPolicy.companyName || 'الإدارة'}.`
+          : `Template is locked to the company default by ${memberPolicy.companyName || 'your admin'}.`
+      );
+      return;
+    }
     setActiveConfig((prev) => ({
       ...prev,
       template: tplId,
@@ -573,7 +601,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
           <h1 className="text-lg font-bold tracking-tight sm:text-xl">{activeTitle}</h1>
 
           <div className="flex items-center gap-2">
-            {section !== 'settings' && (
+            {section !== 'settings' && section !== 'users' && (
               <button
                 type="button"
                 onClick={() => setReplayKey((k) => k + 1)}
@@ -633,30 +661,65 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                     {isAr ? 'القوالب' : 'Templates'}
                   </h2>
                   <p className={`mt-0.5 text-[11px] ${mutedText}`}>
-                    {isAr
+                    {isTemplateLocked
+                      ? isAr
+                        ? `قالب ثابت بواسطة ${memberPolicy?.companyName || 'الشركة'}`
+                        : `Locked by ${memberPolicy?.companyName || 'your company'}`
+                      : isAr
                       ? 'اختر القالب المناسب لمعاينته مباشرة'
                       : 'Pick a layout to preview live'}
                   </p>
                 </div>
                 <span
                   className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
-                    isDark ? 'bg-white/[0.06] text-zinc-300' : 'bg-slate-100 text-slate-600'
+                    isTemplateLocked
+                      ? 'bg-amber-500/15 text-amber-400'
+                      : isDark
+                      ? 'bg-white/[0.06] text-zinc-300'
+                      : 'bg-slate-100 text-slate-600'
                   }`}
                 >
-                  {TEMPLATE_CATALOG.length}
+                  {isTemplateLocked ? (
+                    <Lock className="h-3.5 w-3.5" />
+                  ) : (
+                    TEMPLATE_CATALOG.length
+                  )}
                 </span>
               </div>
+
+              {isTemplateLocked && memberPolicy && (
+                <div
+                  className={`mx-4 mt-4 flex items-start gap-2.5 rounded-2xl border p-3 text-[11px] leading-relaxed ${
+                    isDark
+                      ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
+                      : 'border-amber-200 bg-amber-50 text-amber-900'
+                  }`}
+                >
+                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                  <span>
+                    {isAr
+                      ? `اختارت شركة ${memberPolicy.companyName || 'شركتك'} القالب الافتراضي لتوقيعك. يمكنك تعديل بياناتك الشخصية بحرية من تبويب البيانات والمعلومات.`
+                      : `${memberPolicy.companyName || 'Your company'} assigned this default template for your signature. You can edit your personal details in Info & Data.`}
+                  </span>
+                </div>
+              )}
 
               <div className="flex-1 space-y-3 overflow-y-auto p-4">
                 {TEMPLATE_CATALOG.map((tpl) => {
                   const selected = activeConfig.template === tpl.id;
+                  const lockedOther = isTemplateLocked && !selected;
                   return (
                     <button
                       key={tpl.id}
                       type="button"
+                      disabled={lockedOther}
                       onClick={() => handleSelectTemplate(tpl.id, tpl.accent)}
                       className={`group w-full rounded-2xl border p-3.5 text-start transition-all ${
-                        selected
+                        lockedOther
+                          ? isDark
+                            ? 'cursor-not-allowed border-white/[0.04] bg-[#121318] opacity-45'
+                            : 'cursor-not-allowed border-slate-200/70 bg-slate-50/50 opacity-45'
+                          : selected
                           ? isDark
                             ? 'border-white/30 bg-[#1B1D24]'
                             : 'border-slate-900 bg-slate-50 shadow-xs'
@@ -780,6 +843,18 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
               </div>
             </section>
           </div>
+        ) : section === 'users' && canManageUsers ? (
+          /* USERS — Company Team Management, Plan Seat Limits, Template Policy, Email Invites & Bulk Excel Import */
+          <TeamUsersPanel
+            user={user}
+            companyName={user?.workspaceName || activeConfig.company || 'Custom Esignature'}
+            seatLimit={companySeatLimit}
+            planName={companyPlanName}
+            isDark={isDark}
+            isAr={isAr}
+            onNotify={showToast}
+            onOpenSettings={() => setSection('settings')}
+          />
         ) : (
           /* SETTINGS — Account Info, Plan/Subscription & Delete Account */
           <SettingsPanel
@@ -787,6 +862,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
             avatarSrc={avatarSrc}
             isDark={isDark}
             isAr={isAr}
+            memberPolicy={memberPolicy}
             onUpdateUser={onUpdateUser}
             onDeleteAccount={onDeleteAccount}
             onNotify={showToast}

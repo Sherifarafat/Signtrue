@@ -3,7 +3,9 @@ import type {
   AppView,
   AuthMode,
   AuthUser,
+  CompanyUser,
   Language,
+  MemberTemplatePolicy,
   SignatureConfig,
   TemplateId,
   ThemeMode,
@@ -24,6 +26,15 @@ import {
   signOutSupabase,
   subscribeToAuthChanges,
 } from './utils/supabaseAuth';
+import {
+  buildMemberPolicy,
+  lookupCompanyMember,
+  markCompanyMemberActive,
+} from './utils/companyUsersDb';
+import {
+  syncAuthUserWithProfileDb,
+  upsertUserProfileInDb,
+} from './utils/userProfilesDb';
 
 const STORAGE_KEY = 'custom_esignature_saved_v1';
 const USER_STORAGE_KEY = 'custom_esignature_user_v1';
@@ -47,7 +58,14 @@ export default function App() {
   const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(initialRoute.isRecovery);
   const [authTheme, setAuthTheme] = useState<ThemeMode>('dark');
   const [lang, setLang] = useState<Language>('en');
+  const [pendingInviteToken] = useState<string | null>(() => {
+    const token = new URLSearchParams(window.location.search).get('invite');
+    return token ? token.trim() : null;
+  });
+  const [inviteInfo, setInviteInfo] = useState<CompanyUser | null>(null);
+  const [memberPolicy, setMemberPolicy] = useState<MemberTemplatePolicy | null>(null);
   const viewRef = useRef<AppView>(view);
+  const activeEmailRef = useRef<string | null>(null);
   viewRef.current = view;
 
   const [user, setUser] = useState<AuthUser | null>(() => {
@@ -98,19 +116,61 @@ export default function App() {
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
 
-  const applyAuthenticatedUser = useCallback((loggedInUser: AuthUser) => {
-    setUser(loggedInUser);
+  const buildFreshConfigForUser = useCallback((loggedInUser: AuthUser): SignatureConfig => {
+    const normalizedEmail = (loggedInUser.email || '').trim().toLowerCase();
     const fullName = `${loggedInUser.firstName} ${loggedInUser.lastName}`.trim();
-    setActiveConfig((prev) => ({
-      ...prev,
-      fullName: fullName || prev.fullName,
-      email: loggedInUser.email || prev.email,
-      company: loggedInUser.workspaceName || prev.company,
-      jobTitle: loggedInUser.role || prev.jobTitle,
-      avatarUrl: loggedInUser.avatarUrl || prev.avatarUrl,
+    const scopedId = normalizedEmail
+      ? `sig-${normalizedEmail.replace(/[^a-z0-9]+/g, '-')}`
+      : `sig-${Date.now()}`;
+
+    return {
+      ...DEFAULT_SIGNATURE,
+      id: scopedId,
+      name: `${fullName || 'My'} — Signature`,
+      fullName: fullName || loggedInUser.email.split('@')[0] || 'User',
+      email: loggedInUser.email || '',
+      company: loggedInUser.workspaceName || '',
+      jobTitle: loggedInUser.role || '',
+      avatarUrl: '',
+      logoUrl: '',
+      logoText: (loggedInUser.workspaceName || '').toUpperCase(),
       signOffText: `Best regards, ${loggedInUser.firstName}`,
-    }));
+    };
   }, []);
+
+  const applyAuthenticatedUser = useCallback(
+    (loggedInUser: AuthUser) => {
+      const normalizedEmail = (loggedInUser.email || '').trim().toLowerCase();
+      const accountSwitched =
+        Boolean(normalizedEmail) && activeEmailRef.current !== normalizedEmail;
+
+      setUser(loggedInUser);
+
+      if (accountSwitched) {
+        activeEmailRef.current = normalizedEmail;
+        // Fresh per-account config with empty Profile Photo until that user's own DB record loads
+        setActiveConfig(buildFreshConfigForUser(loggedInUser));
+      }
+
+      // Hydrate authoritative Solo/Company accountType, planName, and userSeatLimit from Postgres
+      if (loggedInUser.email) {
+        void syncAuthUserWithProfileDb(loggedInUser).then((hydrated) => {
+          setUser((curr) =>
+            curr && curr.email.toLowerCase() === hydrated.email.toLowerCase()
+              ? hydrated
+              : curr
+          );
+          if (hydrated.workspaceName) {
+            setActiveConfig((prev) => ({
+              ...prev,
+              company: prev.company || hydrated.workspaceName || '',
+            }));
+          }
+        });
+      }
+    },
+    [buildFreshConfigForUser]
+  );
 
   // Sync real Supabase Auth session (Google, Email/Password, Magic Link)
   useEffect(() => {
@@ -155,7 +215,10 @@ export default function App() {
       },
       onSignedOut: () => {
         pendingAuthCallback = false;
+        activeEmailRef.current = null;
         setUser(null);
+        setMemberPolicy(null);
+        setActiveConfig(DEFAULT_SIGNATURE);
       },
     });
 
@@ -187,9 +250,66 @@ export default function App() {
     }
   }, [user]);
 
-  // Auto-load saved signature from Supabase Database for the logged-in user
+  // Resolve ?invite=<token> preview info even before the invited employee signs in
   useEffect(() => {
-    const emailToLoad = user?.email || activeConfig.email;
+    if (!pendingInviteToken) return;
+    let cancelled = false;
+    lookupCompanyMember({ inviteToken: pendingInviteToken }).then((member) => {
+      if (!cancelled && member) {
+        setInviteInfo(member);
+      }
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [pendingInviteToken]);
+
+  // Resolve company member policy + mark invite active once authenticated
+  useEffect(() => {
+    if (!user?.email) {
+      setMemberPolicy(null);
+      return;
+    }
+    let cancelled = false;
+    lookupCompanyMember({
+      inviteToken: pendingInviteToken,
+      email: user.email,
+    }).then((member) => {
+      if (cancelled) return;
+      if (!member) {
+        setMemberPolicy(null);
+        return;
+      }
+
+      const policy = buildMemberPolicy(member, user.email);
+      setMemberPolicy(policy);
+
+      // Mark invite as active on first login
+      if (member.inviteStatus !== 'active') {
+        void markCompanyMemberActive(member.id, user.id);
+      }
+
+      // Apply company defaults & enforce locked template if configured by admin
+      setActiveConfig((prev) => ({
+        ...prev,
+        fullName:
+          prev.fullName === DEFAULT_SIGNATURE.fullName && member.fullName
+            ? member.fullName
+            : prev.fullName,
+        email: member.email || prev.email,
+        company: member.companyName || prev.company,
+        template: policy.allowTemplateSelection ? prev.template : policy.assignedTemplate,
+      }));
+    });
+
+    return () => {
+      cancelled = true;
+    };
+  }, [user?.email, user?.id, pendingInviteToken]);
+
+  // Auto-load saved signature from Supabase Database ONLY for the currently logged-in user
+  useEffect(() => {
+    const emailToLoad = user?.email?.trim().toLowerCase();
     if (!emailToLoad) return;
     let cancelled = false;
     loadSignatureFromDatabase(emailToLoad).then((remote) => {
@@ -197,13 +317,17 @@ export default function App() {
         setActiveConfig((prev) => ({
           ...prev,
           ...remote,
+          template:
+            memberPolicy && !memberPolicy.allowTemplateSelection
+              ? memberPolicy.assignedTemplate
+              : remote.template,
         }));
       }
     });
     return () => {
       cancelled = true;
     };
-  }, [user?.email]);
+  }, [user?.email, memberPolicy]);
 
   const navigate = (nextView: AppView, nextAuthMode?: AuthMode) => {
     setView(nextView);
@@ -238,7 +362,10 @@ export default function App() {
 
   const handleSignOut = async (redirectToLogin = false) => {
     await signOutSupabase();
+    activeEmailRef.current = null;
     setUser(null);
+    setMemberPolicy(null);
+    setActiveConfig(DEFAULT_SIGNATURE);
     if (redirectToLogin) {
       navigate('auth', 'login');
     }
@@ -246,6 +373,20 @@ export default function App() {
 
   const handleUpdateUser = (updatedUser: AuthUser) => {
     setUser(updatedUser);
+    if (updatedUser.email) {
+      const fullName = `${updatedUser.firstName} ${updatedUser.lastName}`.trim();
+      void upsertUserProfileInDb({
+        authUserId: updatedUser.id,
+        email: updatedUser.email,
+        fullName,
+        username: updatedUser.username || updatedUser.email.split('@')[0] || 'user',
+        accountType: updatedUser.accountType === 'company' ? 'company' : 'solo',
+        companyName: updatedUser.workspaceName || '',
+        planName: updatedUser.subscription?.planName,
+        userSeatLimit:
+          updatedUser.userSeatLimit ?? updatedUser.subscription?.userSeatLimit ?? 0,
+      });
+    }
   };
 
   const handleDeleteAccount = async () => {
@@ -349,6 +490,7 @@ export default function App() {
         }}
         onAuthSuccess={handleAuthSuccess}
         isPasswordRecovery={isPasswordRecovery}
+        inviteInfo={inviteInfo}
         onPasswordResetComplete={() => {
           setIsPasswordRecovery(false);
           navigate('dashboard');
@@ -389,6 +531,7 @@ export default function App() {
         }}
         onUpdateUser={handleUpdateUser}
         onDeleteAccount={handleDeleteAccount}
+        memberPolicy={memberPolicy}
       />
     );
   }

@@ -110,8 +110,14 @@ export async function saveSignatureToDatabase(
     ),
   ]);
 
+  const scopedId =
+    !config.id || config.id === 'sig-elena-default'
+      ? `sig-${ownerEmail.replace(/[^a-z0-9]+/g, '-')}`
+      : config.id;
+
   const normalizedConfig: SignatureConfig = {
     ...config,
+    id: scopedId,
     avatarUrl: hostedAvatar,
     logoUrl: hostedLogo,
     customLinks: hostedCustomLinks,
