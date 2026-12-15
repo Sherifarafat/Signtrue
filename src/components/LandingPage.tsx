@@ -57,7 +57,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
   // Dark Motion Lab interactive state
   const [labAvatarAnim, setLabAvatarAnim] = useState<AvatarAnimation>('shimmer');
   const [labSocialAnim, setLabSocialAnim] = useState<SocialAnimation>('wave');
-  const [labAccent, setLabAccent] = useState('#6366F1');
+  const [labAccent, setLabAccent] = useState('#0000FF');
   const [labReplay, setLabReplay] = useState(0);
 
   // Pricing billing toggle
@@ -74,10 +74,10 @@ export const LandingPage: React.FC<LandingPageProps> = ({
       heroTemplate === 'founder-script'
         ? '#059669'
         : heroTemplate === 'creative-card'
-        ? '#7C3AED'
+        ? '#0000FF'
         : heroTemplate === 'split-brand'
         ? '#2563EB'
-        : '#4F46E5',
+        : '#0000FF',
   };
 
   const labConfig: SignatureConfig = {
@@ -403,7 +403,7 @@ export const LandingPage: React.FC<LandingPageProps> = ({
 
               {/* Accent Swatches */}
               <div className="mt-5 flex items-center gap-2.5">
-                {['#6366F1', '#10B981', '#EC4899', '#3B82F6', '#F97316'].map((col) => (
+                {['#0000FF', '#10B981', '#EC4899', '#3B82F6', '#F97316'].map((col) => (
                   <button
                     key={col}
                     onClick={() => setLabAccent(col)}

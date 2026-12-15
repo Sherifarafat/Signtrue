@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
 import type {
   AppView,
   AuthMode,
@@ -14,26 +14,41 @@ import { LandingPage } from './components/LandingPage';
 import { SignatureStudio } from './components/SignatureStudio';
 import { TeamDashboard } from './components/TeamDashboard';
 import { AuthPage } from './components/AuthPage';
-import { loadSignatureFromDatabase } from './utils/supabaseDb';
+import {
+  deleteUserSignaturesFromDatabase,
+  loadSignatureFromDatabase,
+} from './utils/supabaseDb';
+import {
+  getCurrentSessionUser,
+  isSupabaseAuthConfigured,
+  signOutSupabase,
+  subscribeToAuthChanges,
+} from './utils/supabaseAuth';
 
 const STORAGE_KEY = 'custom_esignature_saved_v1';
 const USER_STORAGE_KEY = 'custom_esignature_user_v1';
 
-function getInitialRoute(): { view: AppView; authMode: AuthMode } {
+function getInitialRoute(): { view: AppView; authMode: AuthMode; isRecovery: boolean } {
   const hash = window.location.hash.replace('#', '').toLowerCase();
-  if (hash === 'login') return { view: 'auth', authMode: 'login' };
-  if (hash === 'signup') return { view: 'auth', authMode: 'signup' };
-  if (hash === 'studio') return { view: 'studio', authMode: 'signup' };
-  if (hash === 'dashboard') return { view: 'dashboard', authMode: 'signup' };
-  return { view: 'landing', authMode: 'signup' };
+  if (hash === 'reset-password' || hash.includes('type=recovery')) {
+    return { view: 'auth', authMode: 'login', isRecovery: true };
+  }
+  if (hash === 'login') return { view: 'auth', authMode: 'login', isRecovery: false };
+  if (hash === 'signup') return { view: 'auth', authMode: 'signup', isRecovery: false };
+  if (hash === 'studio') return { view: 'studio', authMode: 'signup', isRecovery: false };
+  if (hash === 'dashboard') return { view: 'dashboard', authMode: 'signup', isRecovery: false };
+  return { view: 'landing', authMode: 'signup', isRecovery: false };
 }
 
 export default function App() {
   const initialRoute = getInitialRoute();
   const [view, setView] = useState<AppView>(initialRoute.view);
   const [authMode, setAuthMode] = useState<AuthMode>(initialRoute.authMode);
+  const [isPasswordRecovery, setIsPasswordRecovery] = useState<boolean>(initialRoute.isRecovery);
   const [authTheme, setAuthTheme] = useState<ThemeMode>('dark');
   const [lang, setLang] = useState<Language>('en');
+  const viewRef = useRef<AppView>(view);
+  viewRef.current = view;
 
   const [user, setUser] = useState<AuthUser | null>(() => {
     try {
@@ -77,10 +92,75 @@ export default function App() {
       const route = getInitialRoute();
       setView(route.view);
       if (route.view === 'auth') setAuthMode(route.authMode);
+      setIsPasswordRecovery(route.isRecovery);
     };
     window.addEventListener('hashchange', onHashChange);
     return () => window.removeEventListener('hashchange', onHashChange);
   }, []);
+
+  const applyAuthenticatedUser = useCallback((loggedInUser: AuthUser) => {
+    setUser(loggedInUser);
+    const fullName = `${loggedInUser.firstName} ${loggedInUser.lastName}`.trim();
+    setActiveConfig((prev) => ({
+      ...prev,
+      fullName: fullName || prev.fullName,
+      email: loggedInUser.email || prev.email,
+      company: loggedInUser.workspaceName || prev.company,
+      jobTitle: loggedInUser.role || prev.jobTitle,
+      avatarUrl: loggedInUser.avatarUrl || prev.avatarUrl,
+      signOffText: `Best regards, ${loggedInUser.firstName}`,
+    }));
+  }, []);
+
+  // Sync real Supabase Auth session (Google, Email/Password, Magic Link)
+  useEffect(() => {
+    if (!isSupabaseAuthConfigured()) return;
+
+    const searchParams = new URLSearchParams(window.location.search);
+    let pendingAuthCallback =
+      searchParams.has('code') ||
+      window.location.hash.includes('access_token=') ||
+      window.location.hash.includes('refresh_token=');
+
+    getCurrentSessionUser().then((sessionUser) => {
+      if (sessionUser) {
+        applyAuthenticatedUser(sessionUser);
+      } else if (!pendingAuthCallback) {
+        setUser(null);
+      }
+    });
+
+    const unsubscribe = subscribeToAuthChanges({
+      onSignedIn: (loggedInUser, event) => {
+        applyAuthenticatedUser(loggedInUser);
+
+        const shouldNavigateToDashboard =
+          !initialRoute.isRecovery &&
+          ((pendingAuthCallback && (event === 'SIGNED_IN' || event === 'INITIAL_SESSION')) ||
+            (event === 'SIGNED_IN' && viewRef.current === 'auth'));
+
+        if (shouldNavigateToDashboard) {
+          pendingAuthCallback = false;
+          setIsPasswordRecovery(false);
+          setView('dashboard');
+          window.history.replaceState(null, '', `${window.location.pathname}#dashboard`);
+        }
+      },
+      onPasswordRecovery: () => {
+        pendingAuthCallback = false;
+        setIsPasswordRecovery(true);
+        setAuthMode('login');
+        setView('auth');
+        window.history.replaceState(null, '', `${window.location.pathname}#reset-password`);
+      },
+      onSignedOut: () => {
+        pendingAuthCallback = false;
+        setUser(null);
+      },
+    });
+
+    return unsubscribe;
+  }, [applyAuthenticatedUser, initialRoute.isRecovery]);
 
   useEffect(() => {
     document.documentElement.dir = lang === 'ar' ? 'rtl' : 'ltr';
@@ -151,17 +231,38 @@ export default function App() {
   };
 
   const handleAuthSuccess = (loggedInUser: AuthUser) => {
-    setUser(loggedInUser);
-    const fullName = `${loggedInUser.firstName} ${loggedInUser.lastName}`.trim();
-    setActiveConfig((prev) => ({
-      ...prev,
-      fullName: fullName || prev.fullName,
-      email: loggedInUser.email || prev.email,
-      company: loggedInUser.workspaceName || prev.company,
-      jobTitle: loggedInUser.role || prev.jobTitle,
-      signOffText: `Best regards, ${loggedInUser.firstName}`,
-    }));
+    applyAuthenticatedUser(loggedInUser);
+    setIsPasswordRecovery(false);
     navigate('dashboard');
+  };
+
+  const handleSignOut = async (redirectToLogin = false) => {
+    await signOutSupabase();
+    setUser(null);
+    if (redirectToLogin) {
+      navigate('auth', 'login');
+    }
+  };
+
+  const handleUpdateUser = (updatedUser: AuthUser) => {
+    setUser(updatedUser);
+  };
+
+  const handleDeleteAccount = async () => {
+    if (user?.email) {
+      await deleteUserSignaturesFromDatabase(user.email);
+    }
+    await signOutSupabase();
+    try {
+      localStorage.removeItem(USER_STORAGE_KEY);
+      localStorage.removeItem(STORAGE_KEY);
+    } catch {
+      // ignore
+    }
+    setUser(null);
+    setSavedSignatures(INITIAL_SAVED_SIGNATURES);
+    setActiveConfig(DEFAULT_SIGNATURE);
+    navigate('landing');
   };
 
   const handleSaveSignature = (sig: SignatureConfig) => {
@@ -237,12 +338,21 @@ export default function App() {
         mode={authMode}
         setMode={(m) => {
           setAuthMode(m);
+          setIsPasswordRecovery(false);
           window.history.replaceState(null, '', `#${m}`);
         }}
         theme={authTheme}
         setTheme={setAuthTheme}
-        onBack={() => navigate('landing')}
+        onBack={() => {
+          setIsPasswordRecovery(false);
+          navigate('landing');
+        }}
         onAuthSuccess={handleAuthSuccess}
+        isPasswordRecovery={isPasswordRecovery}
+        onPasswordResetComplete={() => {
+          setIsPasswordRecovery(false);
+          navigate('dashboard');
+        }}
       />
     );
   }
@@ -275,9 +385,10 @@ export default function App() {
         onToggleStatus={handleToggleStatus}
         onBackToLanding={() => navigate('landing')}
         onSignOut={() => {
-          setUser(null);
-          navigate('auth', 'login');
+          void handleSignOut(true);
         }}
+        onUpdateUser={handleUpdateUser}
+        onDeleteAccount={handleDeleteAccount}
       />
     );
   }
@@ -291,7 +402,9 @@ export default function App() {
         setLang={setLang}
         user={user}
         onOpenAuth={(m) => navigate('auth', m)}
-        onSignOut={() => setUser(null)}
+        onSignOut={() => {
+          void handleSignOut(false);
+        }}
       />
 
       <main>

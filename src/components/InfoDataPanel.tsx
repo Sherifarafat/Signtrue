@@ -19,6 +19,8 @@ import {
   X,
   Palette,
   Share2,
+  Camera,
+  Type,
 } from 'lucide-react';
 import type {
   AvatarShape,
@@ -27,7 +29,7 @@ import type {
   SignatureConfig,
   SocialLink,
 } from '../types/signature';
-import { ACCENT_SWATCHES, CURATED_AVATARS } from '../data/presets';
+import { ACCENT_SWATCHES } from '../data/presets';
 import { VerifiedBadgeIcon } from './VerifiedBadgeIcon';
 
 interface InfoDataPanelProps {
@@ -118,7 +120,7 @@ function renderSocialBadge(id: SocialLink['id']) {
       };
     default:
       return {
-        bg: '#4F46E5',
+        bg: '#0000FF',
         icon: <Globe className="h-3.5 w-3.5 text-white" />,
         placeholder: 'https://example.com',
       };
@@ -133,17 +135,14 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
 }) => {
   const [activeTab, setActiveTab] = useState<'personal' | 'social' | 'custom'>('personal');
   const customLinks = config.customLinks ?? [];
+  const [dragField, setDragField] = useState<'avatarUrl' | 'logoUrl' | null>(null);
 
   const updateField = <K extends keyof SignatureConfig>(key: K, value: SignatureConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }));
   };
 
-  const handleImageUpload = (
-    e: React.ChangeEvent<HTMLInputElement>,
-    field: 'avatarUrl' | 'logoUrl'
-  ) => {
-    const file = e.target.files?.[0];
-    if (!file) return;
+  const readImageFile = (file: File, field: 'avatarUrl' | 'logoUrl') => {
+    if (!file.type.startsWith('image/')) return;
     const reader = new FileReader();
     reader.onload = () => {
       if (typeof reader.result === 'string') {
@@ -156,7 +155,26 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
       }
     };
     reader.readAsDataURL(file);
+  };
+
+  const handleImageUpload = (
+    e: React.ChangeEvent<HTMLInputElement>,
+    field: 'avatarUrl' | 'logoUrl'
+  ) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    readImageFile(file, field);
     e.target.value = '';
+  };
+
+  const handleImageDrop = (
+    e: React.DragEvent<HTMLElement>,
+    field: 'avatarUrl' | 'logoUrl'
+  ) => {
+    e.preventDefault();
+    setDragField(null);
+    const file = e.dataTransfer.files?.[0];
+    if (file) readImageFile(file, field);
   };
 
   const handleSocialChange = (index: number, patch: Partial<SocialLink>) => {
@@ -333,13 +351,25 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
 
         <div className="space-y-5 p-5">
           {/* Media Uploads Row: Profile Photo + Company Logo */}
-          <div className="grid grid-cols-1 gap-3.5 sm:grid-cols-2">
+          <div className="grid grid-cols-1 gap-4 sm:grid-cols-2">
             {/* Personal Photo Card */}
-            <div className={`rounded-2xl border p-3.5 ${subSurface}`}>
+            <div
+              className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${subSurface}`}
+            >
+              {/* Card Header */}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold">
-                  {isAr ? 'الصورة الشخصية' : 'Profile Photo'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                      isDark ? 'bg-white/[0.06] text-zinc-200' : 'bg-slate-200/70 text-slate-700'
+                    }`}
+                  >
+                    <Camera className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-[13px] font-bold">
+                    {isAr ? 'الصورة الشخصية' : 'Profile Photo'}
+                  </span>
+                </div>
                 <ToggleSwitch
                   checked={config.showAvatar}
                   onChange={(v) => updateField('showAvatar', v)}
@@ -348,41 +378,94 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                 />
               </div>
 
-              <div className="mt-3 flex items-center gap-3">
-                <div
-                  className={`relative h-14 w-14 shrink-0 overflow-hidden border transition-all ${
-                    config.avatarShape === 'circle'
-                      ? 'rounded-full'
-                      : config.avatarShape === 'rounded'
-                      ? 'rounded-2xl'
-                      : 'rounded-none'
-                  } ${
-                    isDark ? 'border-white/10 bg-[#1B1D26]' : 'border-slate-200 bg-white'
-                  } ${!config.showAvatar ? 'opacity-40 grayscale' : ''}`}
-                >
-                  {config.avatarUrl ? (
-                    <img
-                      src={config.avatarUrl}
-                      alt={config.fullName || 'Avatar'}
-                      className="h-full w-full object-cover"
-                    />
-                  ) : (
-                    <div className="flex h-full w-full items-center justify-center">
-                      <User className={`h-5 w-5 ${mutedText}`} />
+              {/* Interactive Preview / Drag-and-Drop Stage */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragField('avatarUrl');
+                }}
+                onDragLeave={() => setDragField((prev) => (prev === 'avatarUrl' ? null : prev))}
+                onDrop={(e) => handleImageDrop(e, 'avatarUrl')}
+                className={`group relative mt-3.5 flex h-32 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed transition-all ${
+                  dragField === 'avatarUrl'
+                    ? 'border-[#0000FF] bg-[#0000FF]/10 ring-2 ring-[#0000FF]/25'
+                    : config.avatarUrl
+                    ? isDark
+                      ? 'border-white/10 bg-[#0D0E13]'
+                      : 'border-slate-200/90 bg-white'
+                    : isDark
+                    ? 'border-white/15 bg-[#0D0E13]/70 hover:border-white/30 hover:bg-[#11131A]'
+                    : 'border-slate-300 bg-white/80 hover:border-slate-400 hover:bg-white'
+                } ${!config.showAvatar ? 'opacity-45 grayscale' : ''}`}
+              >
+                {config.avatarUrl ? (
+                  <>
+                    <div
+                      className={`h-20 w-20 overflow-hidden border shadow-sm transition-all ${
+                        config.avatarShape === 'circle'
+                          ? 'rounded-full'
+                          : config.avatarShape === 'rounded'
+                          ? 'rounded-2xl'
+                          : 'rounded-none'
+                      } ${isDark ? 'border-white/15' : 'border-slate-200'}`}
+                    >
+                      <img
+                        src={config.avatarUrl}
+                        alt={config.fullName || 'Avatar'}
+                        className="h-full w-full object-cover"
+                      />
                     </div>
-                  )}
-                </div>
 
-                <div className="min-w-0 flex-1 space-y-2">
-                  <label
-                    className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                      isDark
-                        ? 'border-white/10 bg-white/[0.05] text-zinc-100 hover:bg-white/[0.1]'
-                        : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                    }`}
-                  >
-                    <Upload className="h-3.5 w-3.5 text-indigo-500" />
-                    <span>{isAr ? 'رفع صورة' : 'Upload Photo'}</span>
+                    {/* Clean Action Pill Bar */}
+                    <div className="mt-2.5 flex items-center gap-1.5">
+                      <label
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          isDark
+                            ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:bg-white/[0.12]'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Upload className="h-3 w-3 text-indigo-500" />
+                        <span>{isAr ? 'تغيير' : 'Replace'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleImageUpload(e, 'avatarUrl')}
+                        />
+                      </label>
+                      <button
+                        type="button"
+                        onClick={() => updateField('avatarUrl', '')}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                          isDark
+                            ? 'border-white/10 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400'
+                            : 'border-slate-200 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600'
+                        }`}
+                        title={isAr ? 'حذف الصورة' : 'Remove photo'}
+                      >
+                        <Trash2 className="h-3 w-3" />
+                        <span>{isAr ? 'حذف' : 'Remove'}</span>
+                      </button>
+                    </div>
+                  </>
+                ) : (
+                  <label className="flex h-full w-full cursor-pointer flex-col items-center justify-center px-3 text-center">
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition group-hover:scale-105 ${
+                        isDark
+                          ? 'bg-white/[0.06] text-indigo-400'
+                          : 'bg-indigo-50 text-indigo-600'
+                      }`}
+                    >
+                      <Upload className="h-4 w-4" />
+                    </span>
+                    <span className="mt-2 text-xs font-semibold">
+                      {isAr ? 'ارفع صورتك أو اسحبها هنا' : 'Upload or drag photo'}
+                    </span>
+                    <span className={`mt-0.5 text-[10px] ${mutedText}`}>
+                      PNG, JPG, WebP
+                    </span>
                     <input
                       type="file"
                       accept="image/*"
@@ -390,91 +473,80 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                       onChange={(e) => handleImageUpload(e, 'avatarUrl')}
                     />
                   </label>
-
-                  {/* Quick Curated Avatar Picker */}
-                  <div className="flex items-center gap-1.5">
-                    {CURATED_AVATARS.map((av) => (
-                      <button
-                        key={av.id}
-                        type="button"
-                        onClick={() =>
-                          setConfig((prev) => ({
-                            ...prev,
-                            avatarUrl: av.url,
-                            showAvatar: true,
-                          }))
-                        }
-                        title={av.label}
-                        className={`h-6 w-6 overflow-hidden rounded-lg border transition ${
-                          config.avatarUrl === av.url
-                            ? 'scale-105 border-indigo-500 ring-2 ring-indigo-500/30'
-                            : isDark
-                            ? 'border-white/10 opacity-70 hover:opacity-100'
-                            : 'border-slate-200 opacity-75 hover:opacity-100'
-                        }`}
-                      >
-                        <img src={av.url} alt={av.label} className="h-full w-full object-cover" />
-                      </button>
-                    ))}
-                  </div>
-                </div>
+                )}
               </div>
 
-              {/* Avatar Shape Selector: Circle | Sharp Square | Curved Square */}
-              <div className={`mt-3.5 border-t pt-3 ${dividerLine}`}>
-                <div className="grid grid-cols-3 gap-1.5">
-                  {(
-                    [
-                      {
-                        id: 'circle' as AvatarShape,
-                        label: isAr ? 'دائرة' : 'Circle',
-                        radiusClass: 'rounded-full',
-                      },
-                      {
-                        id: 'square' as AvatarShape,
-                        label: isAr ? 'مربع شارب' : 'Sharp',
-                        radiusClass: 'rounded-none',
-                      },
-                      {
-                        id: 'rounded' as AvatarShape,
-                        label: isAr ? 'مربع كيرف' : 'Curved',
-                        radiusClass: 'rounded-[4px]',
-                      },
-                    ] as const
-                  ).map((sh) => {
-                    const active = config.avatarShape === sh.id;
-                    return (
-                      <button
-                        key={sh.id}
-                        type="button"
-                        onClick={() => updateField('avatarShape', sh.id)}
-                        className={`inline-flex items-center justify-center gap-1.5 rounded-xl border px-2 py-1.5 text-[11px] font-bold transition ${
-                          active
-                            ? isDark
-                              ? 'border-white bg-white text-[#0B0D12]'
-                              : 'border-slate-900 bg-slate-900 text-white'
-                            : isDark
-                            ? 'border-white/[0.08] bg-white/[0.03] text-zinc-400 hover:border-white/15 hover:text-zinc-200'
-                            : 'border-slate-200 bg-white text-slate-600 hover:border-slate-300 hover:text-slate-900'
-                        }`}
-                      >
-                        <span
-                          className={`h-3 w-3 shrink-0 border-[1.75px] border-current ${sh.radiusClass}`}
-                        />
-                        <span>{sh.label}</span>
-                      </button>
-                    );
-                  })}
-                </div>
+              {/* Footer: Clean Segmented Shape Selector */}
+              <div
+                className={`mt-3 grid grid-cols-3 gap-1 rounded-xl border p-1 ${
+                  isDark
+                    ? 'border-white/[0.07] bg-[#0D0E13]'
+                    : 'border-slate-200/80 bg-white'
+                }`}
+              >
+                {(
+                  [
+                    {
+                      id: 'circle' as AvatarShape,
+                      label: isAr ? 'دائرة' : 'Circle',
+                      radiusClass: 'rounded-full',
+                    },
+                    {
+                      id: 'square' as AvatarShape,
+                      label: isAr ? 'شارب' : 'Sharp',
+                      radiusClass: 'rounded-none',
+                    },
+                    {
+                      id: 'rounded' as AvatarShape,
+                      label: isAr ? 'كيرف' : 'Curved',
+                      radiusClass: 'rounded-[4px]',
+                    },
+                  ] as const
+                ).map((sh) => {
+                  const active = config.avatarShape === sh.id;
+                  return (
+                    <button
+                      key={sh.id}
+                      type="button"
+                      onClick={() => updateField('avatarShape', sh.id)}
+                      className={`inline-flex items-center justify-center gap-1.5 rounded-lg py-1.5 text-[11px] font-bold transition ${
+                        active
+                          ? isDark
+                            ? 'bg-white text-[#0B0D12] shadow-xs'
+                            : 'bg-slate-900 text-white shadow-xs'
+                          : isDark
+                          ? 'text-zinc-400 hover:text-zinc-200'
+                          : 'text-slate-500 hover:text-slate-900'
+                      }`}
+                    >
+                      <span
+                        className={`h-2.5 w-2.5 shrink-0 border-[1.75px] border-current ${sh.radiusClass}`}
+                      />
+                      <span>{sh.label}</span>
+                    </button>
+                  );
+                })}
               </div>
             </div>
 
             {/* Company Logo Card */}
-            <div className={`rounded-2xl border p-3.5 ${subSurface}`}>
+            <div
+              className={`flex flex-col justify-between rounded-2xl border p-4 transition-colors ${subSurface}`}
+            >
+              {/* Card Header */}
               <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold">
-                  {isAr ? 'لوجو الشركة' : 'Company Logo'}
-                </span>
+                <div className="flex items-center gap-2">
+                  <span
+                    className={`flex h-7 w-7 items-center justify-center rounded-lg ${
+                      isDark ? 'bg-white/[0.06] text-zinc-200' : 'bg-slate-200/70 text-slate-700'
+                    }`}
+                  >
+                    <ImageIcon className="h-3.5 w-3.5" />
+                  </span>
+                  <span className="text-[13px] font-bold">
+                    {isAr ? 'لوجو الشركة' : 'Company Logo'}
+                  </span>
+                </div>
                 <ToggleSwitch
                   checked={config.showLogo}
                   onChange={(v) => updateField('showLogo', v)}
@@ -483,67 +555,116 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                 />
               </div>
 
-              <div className="mt-3 flex items-center gap-3">
-                <div
-                  className={`relative flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border p-1.5 ${
-                    isDark ? 'border-white/10 bg-[#1B1D26]' : 'border-slate-200 bg-white'
-                  } ${!config.showLogo ? 'opacity-40 grayscale' : ''}`}
-                >
-                  {config.logoUrl ? (
-                    <img
-                      src={config.logoUrl}
-                      alt={config.company || 'Company Logo'}
-                      className="h-full w-full object-contain"
-                    />
-                  ) : (
-                    <div className="flex flex-col items-center justify-center text-center">
-                      <ImageIcon className={`h-4 w-4 ${mutedText}`} />
-                      <span className={`mt-0.5 max-w-[44px] truncate text-[9px] font-bold ${mutedText}`}>
-                        {config.logoText || config.company || 'LOGO'}
-                      </span>
-                    </div>
-                  )}
-                </div>
-
-                <div className="min-w-0 flex-1 space-y-2">
-                  <div className="flex flex-wrap items-center gap-1.5">
-                    <label
-                      className={`inline-flex cursor-pointer items-center gap-1.5 rounded-xl border px-3 py-1.5 text-xs font-semibold transition ${
-                        isDark
-                          ? 'border-white/10 bg-white/[0.05] text-zinc-100 hover:bg-white/[0.1]'
-                          : 'border-slate-200 bg-white text-slate-700 hover:bg-slate-100'
-                      }`}
-                    >
-                      <Upload className="h-3.5 w-3.5 text-indigo-500" />
-                      <span>{isAr ? 'رفع اللوجو' : 'Upload Logo'}</span>
-                      <input
-                        type="file"
-                        accept="image/*"
-                        className="hidden"
-                        onChange={(e) => handleImageUpload(e, 'logoUrl')}
+              {/* Interactive Preview / Drag-and-Drop Stage */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setDragField('logoUrl');
+                }}
+                onDragLeave={() => setDragField((prev) => (prev === 'logoUrl' ? null : prev))}
+                onDrop={(e) => handleImageDrop(e, 'logoUrl')}
+                className={`group relative mt-3.5 flex h-32 w-full flex-col items-center justify-center overflow-hidden rounded-xl border border-dashed transition-all ${
+                  dragField === 'logoUrl'
+                    ? 'border-[#0000FF] bg-[#0000FF]/10 ring-2 ring-[#0000FF]/25'
+                    : config.logoUrl
+                    ? isDark
+                      ? 'border-white/10 bg-[#0D0E13]'
+                      : 'border-slate-200/90 bg-white'
+                    : isDark
+                    ? 'border-white/15 bg-[#0D0E13]/70 hover:border-white/30 hover:bg-[#11131A]'
+                    : 'border-slate-300 bg-white/80 hover:border-slate-400 hover:bg-white'
+                } ${!config.showLogo ? 'opacity-45 grayscale' : ''}`}
+              >
+                {config.logoUrl ? (
+                  <>
+                    <div className="flex h-16 max-w-[160px] items-center justify-center px-3">
+                      <img
+                        src={config.logoUrl}
+                        alt={config.company || 'Company Logo'}
+                        className="max-h-full max-w-full object-contain"
                       />
-                    </label>
+                    </div>
 
-                    {config.logoUrl && (
+                    {/* Clean Action Pill Bar */}
+                    <div className="mt-3 flex items-center gap-1.5">
+                      <label
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                          isDark
+                            ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:bg-white/[0.12]'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                        }`}
+                      >
+                        <Upload className="h-3 w-3 text-indigo-500" />
+                        <span>{isAr ? 'تغيير' : 'Replace'}</span>
+                        <input
+                          type="file"
+                          accept="image/*"
+                          className="hidden"
+                          onChange={(e) => handleImageUpload(e, 'logoUrl')}
+                        />
+                      </label>
                       <button
                         type="button"
                         onClick={() => updateField('logoUrl', '')}
-                        title={isAr ? 'حذف اللوجو' : 'Remove logo'}
-                        className={`inline-flex h-7 w-7 items-center justify-center rounded-lg border transition ${
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                           isDark
                             ? 'border-white/10 text-zinc-400 hover:border-rose-500/40 hover:bg-rose-500/10 hover:text-rose-400'
-                            : 'border-slate-200 text-slate-400 hover:border-rose-300 hover:bg-rose-50 hover:text-rose-600'
+                            : 'border-slate-200 text-slate-500 hover:border-rose-200 hover:bg-rose-50 hover:text-rose-600'
                         }`}
+                        title={isAr ? 'حذف اللوجو' : 'Remove logo'}
                       >
-                        <X className="h-3.5 w-3.5" />
+                        <Trash2 className="h-3 w-3" />
+                        <span>{isAr ? 'حذف' : 'Remove'}</span>
                       </button>
-                    )}
-                  </div>
+                    </div>
+                  </>
+                ) : (
+                  <label className="flex h-full w-full cursor-pointer flex-col items-center justify-center px-3 text-center">
+                    <span
+                      className={`flex h-9 w-9 items-center justify-center rounded-xl transition group-hover:scale-105 ${
+                        isDark
+                          ? 'bg-white/[0.06] text-indigo-400'
+                          : 'bg-indigo-50 text-indigo-600'
+                      }`}
+                    >
+                      <Upload className="h-4 w-4" />
+                    </span>
+                    <span className="mt-2 text-xs font-semibold">
+                      {isAr ? 'ارفع اللوجو أو اسحبه هنا' : 'Upload or drag logo'}
+                    </span>
+                    <span className={`mt-0.5 text-[10px] ${mutedText}`}>
+                      {isAr ? 'PNG أو SVG شفاف' : 'Transparent PNG or SVG'}
+                    </span>
+                    <input
+                      type="file"
+                      accept="image/*"
+                      className="hidden"
+                      onChange={(e) => handleImageUpload(e, 'logoUrl')}
+                    />
+                  </label>
+                )}
+              </div>
 
-                  <p className={`text-[11px] leading-snug ${mutedText}`}>
-                    {isAr ? 'PNG أو SVG بخلفية شفافة' : 'PNG, JPG, or transparent SVG'}
-                  </p>
-                </div>
+              {/* Footer: Matching Compact Logo Text Input */}
+              <div
+                className={`mt-3 flex items-center gap-2 rounded-xl border px-2.5 py-1.5 ${
+                  isDark
+                    ? 'border-white/[0.07] bg-[#0D0E13]'
+                    : 'border-slate-200/80 bg-white'
+                }`}
+              >
+                <Type className={`h-3.5 w-3.5 shrink-0 ${mutedText}`} />
+                <input
+                  type="text"
+                  value={config.logoText}
+                  onChange={(e) => updateField('logoText', e.target.value)}
+                  placeholder={isAr ? 'نص اللوجو البديل (مثال: ASHTAR)' : 'Logo text fallback (e.g. ASHTAR)'}
+                  className={`w-full bg-transparent text-[11px] font-semibold outline-none ${
+                    isDark
+                      ? 'text-zinc-200 placeholder-zinc-500'
+                      : 'text-slate-800 placeholder-slate-400'
+                  }`}
+                />
               </div>
             </div>
           </div>
@@ -919,7 +1040,7 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                           {
                             id: 'brand' as IconColorMode,
                             label: isAr ? 'ملون (الافتراضي)' : 'Default',
-                            dot: 'linear-gradient(135deg, #4F46E5, #0EA5E9, #10B981)',
+                            dot: 'linear-gradient(135deg, #0000FF, #0EA5E9, #10B981)',
                           },
                           {
                             id: 'black' as IconColorMode,

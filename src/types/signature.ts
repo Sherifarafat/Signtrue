@@ -6,12 +6,26 @@ export type AuthMode = 'login' | 'signup';
 
 export type ThemeMode = 'dark' | 'light';
 
+export interface UserSubscription {
+  planName: 'Free' | 'Pro Studio' | 'Team Business';
+  priceLabel: string;
+  billingCycle: 'monthly' | 'yearly';
+  expiresAt: string; // ISO date string
+  autoRenew: boolean;
+  status: 'active' | 'cancelled' | 'free';
+}
+
 export interface AuthUser {
+  id?: string;
   firstName: string;
   lastName: string;
+  username?: string;
   email: string;
   workspaceName?: string;
   role?: string;
+  avatarUrl?: string;
+  provider?: string;
+  subscription?: UserSubscription;
 }
 
 export type TemplateId =

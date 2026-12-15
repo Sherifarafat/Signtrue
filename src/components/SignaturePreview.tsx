@@ -203,6 +203,33 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
     fontFamily: getFontFamilyCss(config.fontFamily),
   } as React.CSSProperties;
 
+  const avatarInitials = (config.fullName || 'U')
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((p) => p[0] || '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+
+  const renderAvatarImage = (sizePx: number) =>
+    config.avatarUrl ? (
+      <img
+        src={config.avatarUrl}
+        alt={config.fullName}
+        className="h-full w-full object-cover"
+      />
+    ) : (
+      <div
+        className="flex h-full w-full items-center justify-center font-extrabold tracking-tight text-white"
+        style={{
+          background: `linear-gradient(135deg, ${config.accentColor}, #0F172A)`,
+          fontSize: Math.max(18, Math.round(sizePx * 0.34)),
+        }}
+      >
+        {avatarInitials}
+      </div>
+    );
+
   const avatarEl = config.showAvatar ? (
     <div
       className={`ce-portrait-reveal ce-single-sheen relative shrink-0 overflow-hidden ${getShapeClass(config.avatarShape)}`}
@@ -212,11 +239,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
         border: `2px solid ${config.accentColor}33`,
       }}
     >
-      <img
-        src={config.avatarUrl}
-        alt={config.fullName}
-        className="h-full w-full object-cover"
-      />
+      {renderAvatarImage(compact ? Math.min(config.avatarSize, 62) : config.avatarSize)}
     </div>
   ) : null;
 
@@ -513,11 +536,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                   backgroundColor: darkInbox ? '#1E2230' : '#D8DCE6',
                 }}
               >
-                <img
-                  src={config.avatarUrl}
-                  alt={config.fullName}
-                  className="h-full w-full object-cover"
-                />
+                {renderAvatarImage(avatarBoxSize)}
               </div>
             )}
 
@@ -741,11 +760,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                     backgroundColor: darkInbox ? '#1F2330' : '#E5E7EB',
                   }}
                 >
-                  <img
-                    src={config.avatarUrl}
-                    alt={config.fullName}
-                    className="h-full w-full object-cover"
-                  />
+                  {renderAvatarImage(compact ? 84 : 112)}
                 </div>
               )}
 

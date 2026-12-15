@@ -1,5 +1,44 @@
 @import "tailwindcss";
 
+@theme {
+  /* Unified brand electric blue (#0000FF) replacing purple / violet / indigo site-wide */
+  --color-indigo-50: #EBEBFF;
+  --color-indigo-100: #D6D6FF;
+  --color-indigo-200: #ADADFF;
+  --color-indigo-300: #8080FF;
+  --color-indigo-400: #4D4DFF;
+  --color-indigo-500: #1A1AFF;
+  --color-indigo-600: #0000FF;
+  --color-indigo-700: #0000D6;
+  --color-indigo-800: #0000AD;
+  --color-indigo-900: #000080;
+  --color-indigo-950: #00004D;
+
+  --color-purple-50: #EBEBFF;
+  --color-purple-100: #D6D6FF;
+  --color-purple-200: #ADADFF;
+  --color-purple-300: #8080FF;
+  --color-purple-400: #4D4DFF;
+  --color-purple-500: #1A1AFF;
+  --color-purple-600: #0000FF;
+  --color-purple-700: #0000D6;
+  --color-purple-800: #0000AD;
+  --color-purple-900: #000080;
+  --color-purple-950: #00004D;
+
+  --color-violet-50: #EBEBFF;
+  --color-violet-100: #D6D6FF;
+  --color-violet-200: #ADADFF;
+  --color-violet-300: #8080FF;
+  --color-violet-400: #4D4DFF;
+  --color-violet-500: #1A1AFF;
+  --color-violet-600: #0000FF;
+  --color-violet-700: #0000D6;
+  --color-violet-800: #0000AD;
+  --color-violet-900: #000080;
+  --color-violet-950: #00004D;
+}
+
 @layer base {
   :root {
     --font-sans: 'Plus Jakarta Sans', 'Inter', -apple-system, BlinkMacSystemFont, sans-serif;
@@ -39,11 +78,11 @@
 
 @keyframes sigPulseGlow {
   0%, 100% {
-    box-shadow: 0 0 0 0 var(--sig-accent-glow, rgba(79, 70, 229, 0.45));
+    box-shadow: 0 0 0 0 var(--sig-accent-glow, rgba(0, 0, 255, 0.45));
     transform: scale(1);
   }
   50% {
-    box-shadow: 0 0 0 9px rgba(79, 70, 229, 0);
+    box-shadow: 0 0 0 9px rgba(0, 0, 255, 0);
     transform: scale(1.03);
   }
 }
@@ -96,7 +135,7 @@
     opacity: 0.85;
   }
   30% {
-    filter: drop-shadow(0 0 7px var(--sig-accent, #4F46E5));
+    filter: drop-shadow(0 0 7px var(--sig-accent, #0000FF));
     opacity: 1;
   }
 }
@@ -119,11 +158,11 @@
 @keyframes sigCtaPulse {
   0%, 100% {
     transform: translateY(0);
-    box-shadow: 0 4px 14px -2px var(--sig-accent-glow, rgba(79, 70, 229, 0.35));
+    box-shadow: 0 4px 14px -2px var(--sig-accent-glow, rgba(0, 0, 255, 0.35));
   }
   50% {
     transform: translateY(-1.5px);
-    box-shadow: 0 10px 22px -4px var(--sig-accent-glow, rgba(79, 70, 229, 0.55));
+    box-shadow: 0 10px 22px -4px var(--sig-accent-glow, rgba(0, 0, 255, 0.55));
   }
 }
 
@@ -515,19 +554,19 @@
    ================================ */
 
 .auth-aurora-dark {
-  background-color: #05020a;
+  background-color: #02030c;
   background-image:
-    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(236, 214, 255, 0.96) 0%, rgba(168, 85, 247, 0.88) 28%, rgba(107, 33, 168, 0.72) 52%, rgba(24, 6, 46, 0.92) 76%, #040208 100%),
+    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(190, 200, 255, 0.96) 0%, rgba(0, 0, 255, 0.9) 28%, rgba(0, 0, 180, 0.75) 52%, rgba(5, 8, 52, 0.94) 76%, #02030a 100%),
     radial-gradient(circle at 15% 10%, rgba(255, 255, 255, 0.55) 0%, transparent 45%),
-    radial-gradient(circle at 85% 12%, rgba(245, 224, 255, 0.55) 0%, transparent 45%);
+    radial-gradient(circle at 85% 12%, rgba(180, 195, 255, 0.55) 0%, transparent 45%);
 }
 
 .auth-aurora-light {
-  background-color: #f6f2ff;
+  background-color: #eef0ff;
   background-image:
-    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(124, 58, 237, 0.88) 0%, rgba(168, 85, 247, 0.58) 32%, rgba(216, 180, 254, 0.45) 56%, rgba(245, 240, 255, 0.92) 82%, #ffffff 100%),
-    radial-gradient(circle at 15% 8%, rgba(139, 92, 246, 0.35) 0%, transparent 45%),
-    radial-gradient(circle at 85% 10%, rgba(192, 132, 252, 0.35) 0%, transparent 45%);
+    radial-gradient(ellipse 95% 60% at 50% -6%, rgba(0, 0, 255, 0.88) 0%, rgba(45, 45, 255, 0.56) 32%, rgba(173, 173, 255, 0.45) 56%, rgba(235, 238, 255, 0.94) 82%, #ffffff 100%),
+    radial-gradient(circle at 15% 8%, rgba(0, 0, 255, 0.32) 0%, transparent 45%),
+    radial-gradient(circle at 85% 10%, rgba(77, 77, 255, 0.32) 0%, transparent 45%);
 }
 
 @keyframes authFieldShake {
@@ -572,16 +611,16 @@
 }
 
 .dash-pro-btn {
-  background: linear-gradient(135deg, #5a48ff 0%, #4b39ef 50%, #6d4aff 100%);
+  background: linear-gradient(135deg, #0000ff 0%, #0000d6 50%, #1a1aff 100%);
   box-shadow:
-    0 6px 24px -4px rgba(91, 70, 255, 0.65),
+    0 6px 24px -4px rgba(0, 0, 255, 0.65),
     inset 0 1px 0 rgba(255, 255, 255, 0.28);
 }
 
 .dash-pro-btn:hover {
-  background: linear-gradient(135deg, #6958ff 0%, #5846f7 50%, #7d5cff 100%);
+  background: linear-gradient(135deg, #1a1aff 0%, #0000ff 50%, #3333ff 100%);
   box-shadow:
-    0 8px 28px -2px rgba(109, 74, 255, 0.8),
+    0 8px 28px -2px rgba(0, 0, 255, 0.8),
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 

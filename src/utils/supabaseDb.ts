@@ -263,3 +263,25 @@ export async function loadSignatureFromDatabase(
     return null;
   }
 }
+
+/**
+ * Deletes all signatures belonging to a given user email from Supabase Postgres (used on account deletion).
+ */
+export async function deleteUserSignaturesFromDatabase(userEmail: string): Promise<void> {
+  if (!isSupabaseDbConfigured()) return;
+  const ownerEmail = userEmail.trim().toLowerCase();
+  if (!ownerEmail) return;
+
+  const endpoint = `${SUPABASE_URL}/rest/v1/${TABLE_NAME}?user_email=eq.${encodeURIComponent(
+    ownerEmail
+  )}`;
+
+  try {
+    await fetch(endpoint, {
+      method: 'DELETE',
+      headers: buildAuthHeaders(),
+    });
+  } catch {
+    // Best-effort cleanup
+  }
+}

@@ -6,7 +6,7 @@ export const CURATED_AVATARS = [
     id: 'avatar-1',
     label: 'Elena (Executive)',
     url: `data:image/svg+xml;utf8,${encodeURIComponent(
-      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#4F46E5"/><stop offset="100%" stop-color="#9333EA"/></linearGradient></defs><rect width="160" height="160" fill="url(#g1)"/><circle cx="80" cy="60" r="28" fill="#FDE6D2"/><path d="M52 58c0-22 14-34 28-34s28 12 28 34c-6-10-16-14-28-14s-22 4-28 14z" fill="#1E1B4B"/><path d="M34 160c4-32 22-48 46-48s42 16 46 48z" fill="#111827"/><path d="M68 112l12 18 12-18" fill="#FFFFFF" opacity="0.9"/></svg>`
+      `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160"><defs><linearGradient id="g1" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#0000FF"/><stop offset="100%" stop-color="#4D4DFF"/></linearGradient></defs><rect width="160" height="160" fill="url(#g1)"/><circle cx="80" cy="60" r="28" fill="#FDE6D2"/><path d="M52 58c0-22 14-34 28-34s28 12 28 34c-6-10-16-14-28-14s-22 4-28 14z" fill="#00004D"/><path d="M34 160c4-32 22-48 46-48s42 16 46 48z" fill="#111827"/><path d="M68 112l12 18 12-18" fill="#FFFFFF" opacity="0.9"/></svg>`
     )}`,
   },
   {
@@ -33,9 +33,9 @@ export const CURATED_AVATARS = [
 ];
 
 export const ACCENT_SWATCHES = [
-  '#4F46E5', // Royal Indigo
-  '#2563EB', // Electric Blue
-  '#7C3AED', // Violet
+  '#0000FF', // Electric Blue
+  '#2563EB', // Royal Blue
+  '#0000D6', // Deep Cobalt
   '#0F172A', // Obsidian
   '#059669', // Emerald
   '#E11D48', // Crimson Rose
@@ -61,7 +61,7 @@ export const TEMPLATE_CATALOG: {
     tagAr: 'مميز',
     descEn: 'Vertical social icon rail, portrait profile & animated showcase card.',
     descAr: 'عمود أيقونات رأسي، صورة شخصية، وبطاقة عرض للبراند.',
-    accent: '#4F46E5',
+    accent: '#0000FF',
   },
   {
     id: 'minimal-verified',
@@ -81,7 +81,7 @@ export const TEMPLATE_CATALOG: {
     tagAr: 'الأكثر طلباً',
     descEn: 'Balanced horizontal card with animated portrait, accent divider & kinetic icon row.',
     descAr: 'تصميم أفقي متوازن مع صورة متحركة وفاصل أنيق وصف أيقونات متتابع.',
-    accent: '#4F46E5',
+    accent: '#0000FF',
   },
   {
     id: 'creative-card',
@@ -91,7 +91,7 @@ export const TEMPLATE_CATALOG: {
     tagAr: 'للمصممين والوكالات',
     descEn: 'Elevated tinted card surface with prominent animated logo badge and shimmer CTA.',
     descAr: 'بطاقة عصرية بخلفية ناعمة مع شعار متحرك وزر تفاعلي بلمعة ضوئية.',
-    accent: '#7C3AED',
+    accent: '#0000FF',
   },
   {
     id: 'minimal-editorial',
@@ -170,13 +170,13 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
     { id: 'whatsapp', label: 'WhatsApp', url: 'https://wa.me/14158904421', enabled: false },
   ],
   socialIconStyle: 'brand',
-  socialIconColor: '#4F46E5',
+  socialIconColor: '#0000FF',
   customLinks: [
     { id: 'custom-portfolio', label: 'Portfolio', url: 'https://ashtar.studio', enabled: true },
     { id: 'custom-meeting', label: 'Book a Meeting', url: 'https://cal.com', enabled: false },
   ],
   customLinkIconStyle: 'brand',
-  customLinkIconColor: '#4F46E5',
+  customLinkIconColor: '#0000FF',
   socialAnimation: 'wave',
   showCta: true,
   ctaText: 'Book a 15-min Intro Call →',
@@ -186,7 +186,7 @@ export const DEFAULT_SIGNATURE: SignatureConfig = {
   bannerText: 'Launch Your 2026 Interactive Brand Kit',
   bannerSubtext: 'Download our free motion playbook — 4 min read',
   bannerUrl: 'https://luminastudio.io/playbook',
-  accentColor: '#4F46E5',
+  accentColor: '#0000FF',
   textColor: '#0F172A',
   mutedColor: '#64748B',
   fontFamily: 'jakarta',
@@ -249,7 +249,7 @@ export const INITIAL_SAVED_SIGNATURES: SignatureConfig[] = [
     avatarShape: 'rounded',
     avatarAnimation: 'shimmer',
     logoText: 'PRISM',
-    accentColor: '#7C3AED',
+    accentColor: '#0000FF',
     socialAnimation: 'pop',
     ctaText: 'View 2026 Showreel',
     status: 'active',

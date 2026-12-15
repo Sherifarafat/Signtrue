@@ -1,4 +1,4 @@
-import React, { useState } from 'react';
+import React, { useEffect, useState } from 'react';
 import {
   LayoutGrid,
   FileSpreadsheet,
@@ -20,6 +20,7 @@ import {
   Film,
   AlertTriangle,
   Save,
+  Settings,
 } from 'lucide-react';
 import type {
   AuthUser,
@@ -31,6 +32,7 @@ import type {
 import { CURATED_AVATARS, TEMPLATE_CATALOG } from '../data/presets';
 import { DeviceEmailPreview } from './DeviceEmailPreview';
 import { InfoDataPanel } from './InfoDataPanel';
+import { SettingsPanel } from './SettingsPanel';
 import {
   copyRichSignatureToClipboard,
   generateEmailSignatureHtml,
@@ -61,9 +63,11 @@ interface TeamDashboardProps {
   onToggleStatus: (id: string) => void;
   onBackToLanding: () => void;
   onSignOut: () => void;
+  onUpdateUser: (updated: AuthUser) => void;
+  onDeleteAccount: () => Promise<void> | void;
 }
 
-type DashSection = 'layout' | 'info-data';
+type DashSection = 'layout' | 'info-data' | 'settings';
 
 const REAL_USER_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=85';
@@ -113,7 +117,7 @@ function TemplateWireframe({
         <div className="flex flex-1 flex-col justify-center gap-1">
           <div className="flex items-center gap-1">
             <div className={`h-2 w-1/2 rounded-full ${bar}`} />
-            <span className="h-2.5 w-2.5 rounded-full bg-[#3634C7]" />
+            <span className="h-2.5 w-2.5 rounded-full bg-[#0000FF]" />
           </div>
           <div className="h-0.5 w-4 rounded-full" style={{ backgroundColor: accent }} />
           <div className={`h-1.5 w-3/4 rounded-full ${barSoft}`} />
@@ -238,6 +242,8 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   onSaveSignature,
   onBackToLanding,
   onSignOut,
+  onUpdateUser,
+  onDeleteAccount,
 }) => {
   const isDark = theme === 'dark';
   const isAr = lang === 'ar';
@@ -245,7 +251,13 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   const [section, setSection] = useState<DashSection>('layout');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
-  const [avatarSrc, setAvatarSrc] = useState(REAL_USER_AVATAR);
+  const [avatarSrc, setAvatarSrc] = useState(user?.avatarUrl || REAL_USER_AVATAR);
+
+  useEffect(() => {
+    if (user?.avatarUrl) {
+      setAvatarSrc(user.avatarUrl);
+    }
+  }, [user?.avatarUrl]);
 
   // Layout Preview replay key
   const [replayKey, setReplayKey] = useState(0);
@@ -378,6 +390,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   }[] = [
     { id: 'layout', label: isAr ? 'التخطيط' : 'Layout', icon: LayoutGrid },
     { id: 'info-data', label: isAr ? 'البيانات والمعلومات' : 'Info & Data', icon: FileSpreadsheet },
+    { id: 'settings', label: isAr ? 'الإعدادات' : 'Settings', icon: Settings },
   ];
 
   const activeTitle =
@@ -532,6 +545,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
             <div className="flex min-w-0 items-center gap-2.5">
               <img
                 src={avatarSrc}
+                referrerPolicy="no-referrer"
                 onError={() => setAvatarSrc(CURATED_AVATARS[1].url)}
                 alt={displayName}
                 className="h-9 w-9 shrink-0 rounded-full object-cover ring-1 ring-white/15"
@@ -559,15 +573,17 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
           <h1 className="text-lg font-bold tracking-tight sm:text-xl">{activeTitle}</h1>
 
           <div className="flex items-center gap-2">
-            <button
-              type="button"
-              onClick={() => setReplayKey((k) => k + 1)}
-              className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${pillSurface}`}
-              title="Replay animation"
-            >
-              <RotateCcw className="h-3.5 w-3.5" />
-              <span className="hidden md:inline">{isAr ? 'إعادة' : 'Replay'}</span>
-            </button>
+            {section !== 'settings' && (
+              <button
+                type="button"
+                onClick={() => setReplayKey((k) => k + 1)}
+                className={`inline-flex h-9 items-center gap-1.5 rounded-xl border px-3 text-xs font-semibold transition ${pillSurface}`}
+                title="Replay animation"
+              >
+                <RotateCcw className="h-3.5 w-3.5" />
+                <span className="hidden md:inline">{isAr ? 'إعادة' : 'Replay'}</span>
+              </button>
+            )}
 
             <button
               onClick={() => setTheme(isDark ? 'light' : 'dark')}
@@ -682,7 +698,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
               </div>
             </aside>
           </div>
-        ) : (
+        ) : section === 'info-data' ? (
           /* INFO & DATA — Two-Part Editor (Left) + Live Preview (Right) */
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <main className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8 lg:w-[56%] lg:flex-none">
@@ -718,7 +734,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                   className={`flex w-full items-center justify-center gap-2 rounded-2xl py-3.5 text-sm font-extrabold text-white transition active:scale-[0.99] disabled:opacity-60 ${
                     savedOk
                       ? 'bg-emerald-500 shadow-lg shadow-emerald-500/35 hover:bg-emerald-400'
-                      : 'bg-[#4F46E5] shadow-lg shadow-indigo-600/35 hover:bg-[#4338CA]'
+                      : 'bg-[#0000FF] shadow-lg shadow-[#0000FF]/35 hover:bg-[#0000D6]'
                   }`}
                 >
                   {isSavingDb ? (
@@ -764,6 +780,17 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
               </div>
             </section>
           </div>
+        ) : (
+          /* SETTINGS — Account Info, Plan/Subscription & Delete Account */
+          <SettingsPanel
+            user={user}
+            avatarSrc={avatarSrc}
+            isDark={isDark}
+            isAr={isAr}
+            onUpdateUser={onUpdateUser}
+            onDeleteAccount={onDeleteAccount}
+            onNotify={showToast}
+          />
         )}
       </div>
 

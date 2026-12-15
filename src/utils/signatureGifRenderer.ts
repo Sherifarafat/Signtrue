@@ -377,7 +377,7 @@ export async function generateSignatureAnimatedGif(
   ]);
 
   const accent =
-    config.accentColor || (config.template === 'minimal-verified' ? '#F5A623' : '#4F46E5');
+    config.accentColor || (config.template === 'minimal-verified' ? '#F5A623' : '#0000FF');
   const initials = (config.fullName || 'U')
     .split(' ')
     .map((p) => p[0] || '')
