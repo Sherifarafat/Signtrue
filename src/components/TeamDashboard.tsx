@@ -1,4 +1,4 @@
-import React, { useEffect, useState } from 'react';
+import React, { useEffect, useRef, useState } from 'react';
 import {
   LayoutGrid,
   FileSpreadsheet,
@@ -23,6 +23,8 @@ import {
   Settings,
   Users,
   Lock,
+  Building2,
+  User,
 } from 'lucide-react';
 import type {
   AuthUser,
@@ -111,6 +113,76 @@ function TemplateWireframe({
           className="w-12 rounded-lg"
           style={{ background: `linear-gradient(135deg, ${accent}, #0F172A)` }}
         />
+      </div>
+    );
+  }
+
+  if (id === 'fintech-pill') {
+    return (
+      <div className={`flex h-16 items-center gap-2.5 rounded-lg px-2.5 py-2 ${boxBg}`}>
+        <span
+          className="h-12 w-9 shrink-0 rounded-full"
+          style={{ backgroundColor: `${accent}33` }}
+        />
+        <div className="flex flex-1 flex-col justify-between gap-1.5">
+          <div className="flex items-start justify-between gap-2">
+            <div className="flex flex-1 flex-col gap-1">
+              <div className="h-2.5 w-3/5 rounded-full" style={{ backgroundColor: accent }} />
+              <div
+                className={`h-3 w-2/5 ${isDark ? 'bg-white/85' : 'bg-slate-900'}`}
+                style={{ borderRadius: '2px 999px 999px 6px' }}
+              />
+            </div>
+            <div
+              className="h-2 w-10 rounded-full opacity-45"
+              style={{ backgroundColor: accent }}
+            />
+          </div>
+          <div className="flex items-center gap-2">
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#8CE09B]" />
+              <span className={`h-1 w-7 rounded-full ${barSoft}`} />
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#8CE09B]" />
+              <span className={`h-1 w-6 rounded-full ${barSoft}`} />
+            </span>
+            <span className="inline-flex items-center gap-1">
+              <span className="h-2.5 w-2.5 rounded-full bg-[#8CE09B]" />
+              <span className={`h-1 w-6 rounded-full ${barSoft}`} />
+            </span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'editorial-mono') {
+    return (
+      <div className={`grid h-16 grid-cols-[1fr_0.7fr_1.2fr] items-center gap-2 rounded-lg px-2.5 pt-2 ${boxBg}`}>
+        <div className="flex flex-col justify-center gap-1 pb-2">
+          <div className={`h-1 w-1/2 rounded-full ${barSoft}`} />
+          <div className={`h-2 w-4/5 rounded-full ${bar}`} />
+          <div className="flex items-center gap-1">
+            <span className={`h-[1px] w-2.5 ${barSoft}`} />
+            <div className={`h-1 w-3/5 rounded-full ${barSoft}`} />
+          </div>
+        </div>
+        <div className="flex h-full items-end justify-center">
+          <span className={`h-12 w-10 rounded-t-md ${bar}`} />
+        </div>
+        <div className="flex h-full flex-col justify-between pb-2">
+          <div className="flex items-center gap-1">
+            <span className={`h-2.5 w-2.5 rounded-full ${bar}`} />
+            <span className={`h-2.5 w-2.5 rounded-full ${bar}`} />
+            <span className={`h-2.5 flex-1 rounded-full border ${isDark ? 'border-white/20' : 'border-slate-300'}`} />
+          </div>
+          <div className={`h-1 w-full rounded-full ${barSoft}`} />
+          <div className="flex items-center justify-between">
+            <div className={`h-2 w-6 rounded-[1px] ${barSoft}`} />
+            <div className={`h-1.5 w-6 rounded-full ${bar}`} />
+          </div>
+        </div>
       </div>
     );
   }
@@ -253,8 +325,10 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
 }) => {
   const isDark = theme === 'dark';
   const isAr = lang === 'ar';
-  const isTemplateLocked = Boolean(memberPolicy && !memberPolicy.allowTemplateSelection);
   const isInvitedEmployee = Boolean(memberPolicy?.isInvitedEmployee);
+  const isTemplateLocked = Boolean(
+    isInvitedEmployee && memberPolicy && !memberPolicy.allowTemplateSelection
+  );
   const isCompanyAccount = user?.accountType === 'company';
   const canManageUsers = isCompanyAccount && !isInvitedEmployee;
   const companySeatLimit =
@@ -270,7 +344,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
     setAvatarSrc(user?.avatarUrl || REAL_USER_AVATAR);
   }, [user?.avatarUrl, user?.email]);
 
-  // Layout Preview replay key
+  // Layout Preview replay key (auto-replays every 5s of stillness to match the looping email GIF)
   const [replayKey, setReplayKey] = useState(0);
 
   // Save & Copy-to-Mail states
@@ -286,6 +360,30 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   const [isExportingMail, setIsExportingMail] = useState(false);
   const [exportError, setExportError] = useState<string | null>(null);
   const [exportResult, setExportResult] = useState<HostedEmailSignatureResult | null>(null);
+  const [clipboardAutoCopied, setClipboardAutoCopied] = useState(false);
+
+  const activeConfigRef = useRef(activeConfig);
+  activeConfigRef.current = activeConfig;
+  const exportRunRef = useRef(0);
+
+  useEffect(() => {
+    if ((section !== 'layout' && section !== 'info-data') || mailModalOpen) return;
+    const timer = window.setInterval(() => {
+      setReplayKey((k) => k + 1);
+    }, 6200);
+    return () => window.clearInterval(timer);
+  }, [section, mailModalOpen]);
+
+  // Invalidate any stale exported GIF/HTML whenever the user edits signature fields
+  useEffect(() => {
+    if (!mailModalOpen) {
+      setExportResult((prev) => {
+        if (prev?.gifPreviewUrl) URL.revokeObjectURL(prev.gifPreviewUrl);
+        return null;
+      });
+      setClipboardAutoCopied(false);
+    }
+  }, [activeConfig, mailModalOpen]);
 
   const showToast = (msg: string) => {
     setToast(msg);
@@ -331,35 +429,92 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   };
 
   const handleCopyForMail = async () => {
+    const runId = ++exportRunRef.current;
+    const latestSnapshot = activeConfigRef.current;
+
     setMailModalOpen(true);
     setIsExportingMail(true);
     setExportError(null);
+    setClipboardAutoCopied(false);
+    setExportResult((prev) => {
+      if (prev?.gifPreviewUrl) URL.revokeObjectURL(prev.gifPreviewUrl);
+      return null;
+    });
+
     try {
-      const result = await buildEmailReadyAnimatedSignature(activeConfig);
-      setExportResult((prev) => {
-        if (prev?.gifPreviewUrl) URL.revokeObjectURL(prev.gifPreviewUrl);
-        return result;
-      });
-      await copyRichSignatureToClipboard(result.html);
-      setCopiedMailOk(true);
-      setTimeout(() => setCopiedMailOk(false), 2600);
+      // 1. Auto-save latest edits (including uploaded avatar/logo/custom icons) so DB & Mail stay 100% synced
+      let configToExport = latestSnapshot;
+      const ownerEmail = user?.email || latestSnapshot.email || 'guest@customesignature.app';
+      if (isSupabaseDbConfigured()) {
+        try {
+          const { savedConfig } = await saveSignatureToDatabase(latestSnapshot, ownerEmail);
+          if (runId !== exportRunRef.current) return;
+          configToExport = savedConfig;
+          setActiveConfig(savedConfig);
+          onSaveSignature(savedConfig);
+          const nowLabel = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+          setLastSavedAt(nowLabel);
+        } catch {
+          // Continue exporting locally even if DB save is unavailable
+        }
+      } else {
+        onSaveSignature({
+          ...latestSnapshot,
+          status: 'active',
+          updatedAt: isAr ? 'الآن' : 'Just now',
+        });
+      }
+
+      // 2. Render fresh Animated GIF + upload all icons & build complete email HTML from the latest edits
+      const result = await buildEmailReadyAnimatedSignature(configToExport);
+      if (runId !== exportRunRef.current) {
+        if (result.gifPreviewUrl) URL.revokeObjectURL(result.gifPreviewUrl);
+        return;
+      }
+
+      setExportResult(result);
+
+      // 3. Attempt auto-copy AND verify the real boolean result (browsers may expire user gesture after async uploads)
+      const copiedOk = await copyRichSignatureToClipboard(result.html);
+      setClipboardAutoCopied(copiedOk);
+      if (copiedOk) {
+        setCopiedMailOk(true);
+        setTimeout(() => setCopiedMailOk(false), 2600);
+      }
     } catch (err) {
+      if (runId !== exportRunRef.current) return;
       const message = err instanceof Error ? err.message : 'Export failed';
       setExportError(message);
-      // Fallback copy standard HTML so clipboard still works
-      const fallbackHtml = generateEmailSignatureHtml(activeConfig);
-      await copyRichSignatureToClipboard(fallbackHtml);
+      const fallbackHtml = generateEmailSignatureHtml(latestSnapshot);
+      const copiedOk = await copyRichSignatureToClipboard(fallbackHtml);
+      setClipboardAutoCopied(copiedOk);
     } finally {
-      setIsExportingMail(false);
+      if (runId === exportRunRef.current) {
+        setIsExportingMail(false);
+      }
     }
   };
 
   const handleCopyAgainFromModal = async () => {
-    const htmlToCopy = exportResult?.html || generateEmailSignatureHtml(activeConfig);
-    await copyRichSignatureToClipboard(htmlToCopy);
-    setCopiedMailOk(true);
-    showToast(isAr ? 'تم النسخ للحافظة! الصقه في بريدك الآن.' : 'Copied! Paste inside your email settings.');
-    setTimeout(() => setCopiedMailOk(false), 2200);
+    if (isExportingMail) return;
+    const htmlToCopy = exportResult?.html || generateEmailSignatureHtml(activeConfigRef.current);
+    const copiedOk = await copyRichSignatureToClipboard(htmlToCopy);
+    if (copiedOk) {
+      setClipboardAutoCopied(true);
+      setCopiedMailOk(true);
+      showToast(
+        isAr
+          ? 'تم نسخ التوقيع الكامل للحافظة! الصقه الآن في بريدك (Ctrl+V / Cmd+V).'
+          : 'Full signature copied! Paste it in your email settings now (Ctrl+V / Cmd+V).'
+      );
+      setTimeout(() => setCopiedMailOk(false), 2600);
+    } else {
+      showToast(
+        isAr
+          ? 'المتصفح منع النسخ التلقائي — اضغط مرة أخرى أو انسخ كود HTML.'
+          : 'Clipboard access blocked — click Copy again or copy HTML.'
+      );
+    }
   };
 
   const handleCopyRawCode = async () => {
@@ -584,6 +739,44 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                   <div className={`mt-0.5 truncate text-[11px] ${mutedText}`}>
                     {displayEmail}
                   </div>
+                  <div className="mt-1">
+                    <span
+                      className={`inline-flex items-center gap-1 rounded-md px-1.5 py-0.5 text-[9.5px] font-bold ${
+                        isInvitedEmployee
+                          ? isDark
+                            ? 'bg-amber-500/15 text-amber-300'
+                            : 'bg-amber-100 text-amber-800'
+                          : canManageUsers
+                          ? isDark
+                            ? 'bg-[#0000FF]/20 text-[#8899FF]'
+                            : 'bg-[#0000FF]/10 text-[#0000FF]'
+                          : isDark
+                          ? 'bg-emerald-500/15 text-emerald-300'
+                          : 'bg-emerald-100 text-emerald-700'
+                      }`}
+                    >
+                      {isInvitedEmployee ? (
+                        <>
+                          <Building2 className="h-2.5 w-2.5 shrink-0" />
+                          <span className="truncate max-w-[130px]">
+                            {isAr
+                              ? `تابع لـ ${memberPolicy?.companyName || 'شركة'}`
+                              : `Member · ${memberPolicy?.companyName || 'Company'}`}
+                          </span>
+                        </>
+                      ) : canManageUsers ? (
+                        <>
+                          <Building2 className="h-2.5 w-2.5 shrink-0" />
+                          <span>{isAr ? 'مدير شركة' : 'Company Admin'}</span>
+                        </>
+                      ) : (
+                        <>
+                          <User className="h-2.5 w-2.5 shrink-0" />
+                          <span>{isAr ? 'سولو مستقل' : 'Solo Account'}</span>
+                        </>
+                      )}
+                    </span>
+                  </div>
                 </div>
               )}
             </div>
@@ -598,7 +791,50 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
         <header
           className={`flex h-16 shrink-0 items-center justify-between border-b px-6 ${borderLine}`}
         >
-          <h1 className="text-lg font-bold tracking-tight sm:text-xl">{activeTitle}</h1>
+          <div className="flex min-w-0 items-center gap-2.5">
+            <h1 className="truncate text-lg font-bold tracking-tight sm:text-xl">{activeTitle}</h1>
+            <span
+              className={`hidden items-center gap-1.5 rounded-full border px-2.5 py-1 text-[11px] font-bold sm:inline-flex ${
+                isInvitedEmployee
+                  ? isDark
+                    ? 'border-amber-500/30 bg-amber-500/10 text-amber-300'
+                    : 'border-amber-200 bg-amber-50 text-amber-800'
+                  : canManageUsers
+                  ? isDark
+                    ? 'border-[#0000FF]/35 bg-[#0000FF]/15 text-[#99AAFF]'
+                    : 'border-[#0000FF]/20 bg-[#0000FF]/10 text-[#0000FF]'
+                  : isDark
+                  ? 'border-emerald-500/25 bg-emerald-500/10 text-emerald-300'
+                  : 'border-emerald-200 bg-emerald-50 text-emerald-700'
+              }`}
+            >
+              {isInvitedEmployee ? (
+                <>
+                  <Building2 className="h-3 w-3 shrink-0" />
+                  <span>
+                    {isAr
+                      ? `مستخدم تابع لشركة ${memberPolicy?.companyName || ''}`
+                      : `Company Member · ${memberPolicy?.companyName || 'Team'}`}
+                  </span>
+                  {isTemplateLocked && <Lock className="h-2.5 w-2.5 opacity-80" />}
+                </>
+              ) : canManageUsers ? (
+                <>
+                  <Building2 className="h-3 w-3 shrink-0" />
+                  <span>
+                    {isAr
+                      ? `حساب شركة · ${user?.workspaceName || 'Admin'}`
+                      : `Company Admin · ${user?.workspaceName || 'Workspace'}`}
+                  </span>
+                </>
+              ) : (
+                <>
+                  <User className="h-3 w-3 shrink-0" />
+                  <span>{isAr ? 'مستخدم سولو مستقل' : 'Independent Solo'}</span>
+                </>
+              )}
+            </span>
+          </div>
 
           <div className="flex items-center gap-2">
             {section !== 'settings' && section !== 'users' && (
@@ -765,6 +1001,34 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
           /* INFO & DATA — Two-Part Editor (Left) + Live Preview (Right) */
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
             <main className="min-h-0 flex-1 overflow-y-auto px-5 py-6 sm:px-8 lg:w-[56%] lg:flex-none">
+              {isInvitedEmployee && memberPolicy && (
+                <div
+                  className={`mb-4 flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 text-xs ${
+                    isDark
+                      ? 'border-amber-500/25 bg-amber-500/[0.08] text-amber-200'
+                      : 'border-amber-200 bg-amber-50 text-amber-900'
+                  }`}
+                >
+                  <div className="flex items-center gap-2.5">
+                    <Building2 className="h-4 w-4 shrink-0 text-amber-500" />
+                    <span>
+                      {isAr
+                        ? `أنت تستخدم مقعد موظف تابع لشركة ${memberPolicy.companyName || 'شركتك'} — عدّل بياناتك الشخصية هنا بحرية.`
+                        : `You are on a company seat managed by ${memberPolicy.companyName || 'your company'} — edit your personal details freely below.`}
+                    </span>
+                  </div>
+                  {isTemplateLocked && (
+                    <span
+                      className={`inline-flex shrink-0 items-center gap-1 rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                        isDark ? 'bg-amber-500/20 text-amber-300' : 'bg-amber-100 text-amber-800'
+                      }`}
+                    >
+                      <Lock className="h-2.5 w-2.5" />
+                      {isAr ? 'قالب ثابت' : 'Locked Template'}
+                    </span>
+                  )}
+                </div>
+              )}
               <InfoDataPanel
                 config={activeConfig}
                 setConfig={setActiveConfig}
@@ -909,20 +1173,28 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                   <h3 className="text-base font-bold">
                     {isExportingMail
                       ? isAr
-                        ? 'جاري توليد الـ GIF المتحرك وتجهيزه للإيميل...'
-                        : 'Rendering Animated GIF for Mail...'
+                        ? 'جاري مزامنة آخر التعديلات وتجهيز الـ GIF للإيميل...'
+                        : 'Syncing Latest Edits & Rendering Mail GIF...'
+                      : clipboardAutoCopied
+                      ? isAr
+                        ? 'تم حفظ ونسخ التوقيع الكامل للإيميل! ✓'
+                        : 'Latest Signature Synced & Copied! ✓'
                       : isAr
-                      ? 'تم تجهيز ونسخ التوقيع المتحرك (GIF)!'
-                      : 'Animated GIF Signature Ready & Copied!'}
+                      ? 'التوقيع جاهز بآخر تعديلاتك — اضغط نسخ الآن'
+                      : 'Signature Ready With Latest Edits — Click Copy'}
                   </h3>
                   <p className={`text-xs ${mutedText}`}>
                     {isExportingMail
                       ? isAr
-                        ? 'يتم تصدير الفريمات بحركة الدخول الكاملة ثم السكون.'
-                        : 'Encoding crisp one-shot entrance-to-stillness frames.'
+                        ? 'يتم حفظ بياناتك وتوليد التوقيع المتحرك وكل الروابط والأيقونات.'
+                        : 'Saving your changes and rendering the animated GIF + clickable links.'
+                      : clipboardAutoCopied
+                      ? isAr
+                        ? 'اضغط Cmd+V أو Ctrl+V مباشرة داخل إعدادات التوقيع.'
+                        : 'Press Cmd+V / Ctrl+V directly inside your email signature settings.'
                       : isAr
-                      ? 'اضغط Cmd+V أو Ctrl+V مباشرة داخل إعدادات التوقيع.'
-                      : 'Press Cmd+V / Ctrl+V directly inside your email signature settings.'}
+                      ? 'اضغط زر "نسخ التوقيع للإيميل" بالأسفل لنسخ النسخة المحدّثة للحافظة ثم الصقها في إيميلك.'
+                      : 'Click "Copy Signature for Mail" below so your browser copies the freshly generated signature.'}
                   </p>
                 </div>
               </div>
@@ -936,16 +1208,15 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
               </button>
             </div>
 
-            {/* Real Generated Animated GIF Preview */}
-            {exportResult?.gifPreviewUrl && !isExportingMail && (
-              <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-3 text-center">
-                <img
-                  src={exportResult.gifPreviewUrl}
-                  alt="Generated Animated Email Signature GIF"
-                  className="mx-auto max-w-full rounded-lg"
+            {/* Full Exported Email Signature Preview (GIF + Clickable Socials + Custom Links + CTA/Banner) */}
+            {exportResult?.html && !isExportingMail && (
+              <div className="mt-4 overflow-hidden rounded-2xl border border-slate-200/80 bg-white p-4 text-start">
+                <div
+                  className="mx-auto flex justify-center overflow-x-auto"
+                  dangerouslySetInnerHTML={{ __html: exportResult.html }}
                 />
                 {!exportResult.isHostedOnSupabase && (
-                  <div className="mt-2 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
+                  <div className="mt-2.5 flex flex-wrap items-center justify-center gap-2 text-[11px] font-semibold">
                     <span className="inline-flex items-center gap-1 rounded-full bg-amber-50 px-2.5 py-0.5 text-amber-800">
                       <AlertTriangle className="h-3.5 w-3.5" />
                       {isAr
@@ -1050,10 +1321,32 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
                   type="button"
                   onClick={handleCopyAgainFromModal}
                   disabled={isExportingMail}
-                  className={`inline-flex items-center gap-1.5 rounded-xl border px-3 py-2 text-xs font-semibold transition ${pillSurface}`}
+                  className={`inline-flex items-center gap-1.5 rounded-xl px-3.5 py-2 text-xs font-bold transition disabled:opacity-50 ${
+                    !clipboardAutoCopied && !isExportingMail
+                      ? 'bg-[#0000FF] text-white shadow-md shadow-[#0000FF]/30 hover:bg-[#0000D6]'
+                      : copiedMailOk
+                      ? 'bg-emerald-500 text-white'
+                      : `border ${pillSurface}`
+                  }`}
                 >
-                  <Copy className="h-3.5 w-3.5" />
-                  <span>{isAr ? 'نسخ للإيميل' : 'Copy Again'}</span>
+                  {copiedMailOk ? (
+                    <Check className="h-3.5 w-3.5" />
+                  ) : (
+                    <Copy className="h-3.5 w-3.5" />
+                  )}
+                  <span>
+                    {copiedMailOk
+                      ? isAr
+                        ? 'تم النسخ ✓'
+                        : 'Copied ✓'
+                      : !clipboardAutoCopied
+                      ? isAr
+                        ? 'نسخ التوقيع للإيميل'
+                        : 'Copy Signature for Mail'
+                      : isAr
+                      ? 'نسخ مجدداً'
+                      : 'Copy Again'}
+                  </span>
                 </button>
                 <button
                   type="button"

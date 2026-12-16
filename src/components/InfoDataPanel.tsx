@@ -658,7 +658,7 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                   type="text"
                   value={config.logoText}
                   onChange={(e) => updateField('logoText', e.target.value)}
-                  placeholder={isAr ? 'نص اللوجو البديل (مثال: ASHTAR)' : 'Logo text fallback (e.g. ASHTAR)'}
+                  placeholder={isAr ? 'نص اللوجو البديل (اسم الشركة)' : 'Logo text fallback (company name)'}
                   className={`w-full bg-transparent text-[11px] font-semibold outline-none ${
                     isDark
                       ? 'text-zinc-200 placeholder-zinc-500'
@@ -766,10 +766,10 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                     setConfig((prev) => ({
                       ...prev,
                       company: nextCompany,
-                      logoText: nextCompany.trim() ? nextCompany.trim().toUpperCase() : prev.logoText,
+                      logoText: nextCompany.trim().toUpperCase(),
                     }));
                   }}
-                  placeholder={isAr ? 'مثال: Ashtar Studio' : 'e.g. Ashtar Studio'}
+                  placeholder={isAr ? 'أدخل اسم شركتك' : 'Enter your company name'}
                   className={`w-full rounded-xl border py-2.5 pe-3 ps-9 text-sm font-medium transition focus:outline-none ${inputSurface}`}
                 />
               </div>

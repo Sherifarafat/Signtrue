@@ -10,11 +10,13 @@ import {
   CalendarClock,
   RefreshCw,
   ShieldAlert,
-  Sparkles,
+  ArrowUpRight,
   Trash2,
   CheckCircle2,
   Users,
+  Lock,
 } from 'lucide-react';
+import { loadSignatureFromDatabase } from '../utils/supabaseDb';
 import type {
   AccountType,
   AuthUser,
@@ -94,6 +96,41 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
   useEffect(() => {
     setImgSrc(avatarSrc);
   }, [avatarSrc]);
+
+  // Company branding (logo & website) fetched from the company admin's saved signature
+  const [companyLogoUrl, setCompanyLogoUrl] = useState<string>('');
+  const [companyWebsite, setCompanyWebsite] = useState<string>('');
+
+  useEffect(() => {
+    if (!isCompanyMember || !memberPolicy?.companyOwnerEmail) {
+      setCompanyLogoUrl('');
+      setCompanyWebsite('');
+      return;
+    }
+    let cancelled = false;
+    void loadSignatureFromDatabase(memberPolicy.companyOwnerEmail).then((adminSig) => {
+      if (cancelled || !adminSig) return;
+      if (adminSig.logoUrl) setCompanyLogoUrl(adminSig.logoUrl);
+      if (adminSig.website) setCompanyWebsite(adminSig.website.trim());
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [isCompanyMember, memberPolicy?.companyOwnerEmail]);
+
+  const companyDisplayName = memberPolicy?.companyName || currentWorkspace || 'Company';
+  const companyInitials = companyDisplayName
+    .split(/\s+/)
+    .filter(Boolean)
+    .map((w) => w[0] || '')
+    .join('')
+    .slice(0, 2)
+    .toUpperCase();
+  const normalizedCompanyHref = companyWebsite
+    ? /^https?:\/\//i.test(companyWebsite)
+      ? companyWebsite
+      : `https://${companyWebsite}`
+    : '';
 
   const formattedExpiry = useMemo(() => {
     const date = new Date(subscription.expiresAt);
@@ -319,17 +356,17 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
                     {isCompanyMember ? (
                       <>
                         <Building2 className="h-3 w-3" />
-                        <span>{isAr ? 'عضو شركة' : 'Team Member'}</span>
+                        <span>{isAr ? 'سولو تابع لشركة' : 'Company Team Member'}</span>
                       </>
                     ) : accountType === 'company' ? (
                       <>
                         <Building2 className="h-3 w-3" />
-                        <span>{isAr ? 'حساب شركة' : 'Company Account'}</span>
+                        <span>{isAr ? 'مدير شركة' : 'Company Admin'}</span>
                       </>
                     ) : (
                       <>
                         <User className="h-3 w-3" />
-                        <span>{isAr ? 'حساب سولو' : 'Solo Account'}</span>
+                        <span>{isAr ? 'سولو مستقل' : 'Independent Solo'}</span>
                       </>
                     )}
                   </span>
@@ -353,52 +390,92 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               </div>
             </div>
 
-            {/* Active Plan Summary Pill (hidden for company-managed employees; shows company badge instead) */}
-            {isCompanyMember ? (
-              <div
-                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 sm:flex-col sm:items-end sm:gap-1 ${innerSurface}`}
-              >
-                <div className="flex items-center gap-2">
-                  <Building2 className="h-3.5 w-3.5 text-[#0000FF]" />
-                  <span className="text-xs font-extrabold">
-                    {memberPolicy?.companyName || currentWorkspace}
-                  </span>
-                </div>
-                <span className={`text-[11px] ${mutedText}`}>
-                  {isAr ? 'حساب مُدار بواسطة الشركة' : 'Managed by your company'}
-                </span>
-              </div>
-            ) : (
-              <div
-                className={`flex items-center justify-between gap-3 rounded-2xl border px-4 py-3 sm:flex-col sm:items-end sm:gap-1 ${innerSurface}`}
-              >
-                <div className="flex items-center gap-2">
-                  <Sparkles className="h-3.5 w-3.5 text-[#0000FF]" />
-                  <span className="text-xs font-extrabold">{subscription.planName}</span>
+            {/* Company Link Pill (shown ONLY when this user belongs to a company) */}
+            {isCompanyMember && (
+              normalizedCompanyHref ? (
+                <a
+                  href={normalizedCompanyHref}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className={`group flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 transition ${
+                    isDark
+                      ? 'border-white/[0.1] bg-[#101116] hover:border-[#0000FF]/50 hover:bg-[#141724]'
+                      : 'border-slate-200 bg-slate-50/90 hover:border-[#0000FF]/40 hover:bg-[#EBEBFF]/40'
+                  }`}
+                >
                   <span
-                    className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
-                      subscription.status === 'cancelled'
-                        ? isDark
-                          ? 'bg-amber-500/15 text-amber-300'
-                          : 'bg-amber-100 text-amber-800'
-                        : isDark
-                        ? 'bg-emerald-500/15 text-emerald-300'
-                        : 'bg-emerald-100 text-emerald-700'
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border ${
+                      isDark ? 'border-white/10 bg-[#1A1C24]' : 'border-slate-200 bg-white'
                     }`}
                   >
-                    {subscription.status === 'cancelled'
-                      ? isAr
-                        ? 'ملغاة'
-                        : 'Cancelled'
-                      : isAr
-                      ? 'نشط'
-                      : 'Active'}
+                    {companyLogoUrl ? (
+                      <img
+                        src={companyLogoUrl}
+                        alt={companyDisplayName}
+                        className="h-full w-full object-contain p-1"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0000FF] to-[#000080] text-[11px] font-extrabold text-white">
+                        {companyInitials}
+                      </span>
+                    )}
                   </span>
-                </div>
-                <span className={`text-[11px] ${mutedText}`}>
-                  {subscription.priceLabel}
-                </span>
-              </div>
+                  <div className="min-w-0 text-start leading-tight">
+                    <span className={`block text-[10px] font-semibold ${mutedText}`}>
+                      {isAr ? 'تابع لشركة' : 'Member of'}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs font-extrabold transition group-hover:text-[#0000FF]">
+                      {companyDisplayName}
+                    </span>
+                  </div>
+                  <ArrowUpRight
+                    className={`ms-1 h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${mutedText} group-hover:text-[#0000FF]`}
+                  />
+                </a>
+              ) : (
+                <button
+                  type="button"
+                  onClick={() => {
+                    document
+                      .getElementById('company-workspace-policy')
+                      ?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                  }}
+                  className={`group flex items-center gap-3 rounded-2xl border px-3.5 py-2.5 text-start transition ${
+                    isDark
+                      ? 'border-white/[0.1] bg-[#101116] hover:border-[#0000FF]/50 hover:bg-[#141724]'
+                      : 'border-slate-200 bg-slate-50/90 hover:border-[#0000FF]/40 hover:bg-[#EBEBFF]/40'
+                  }`}
+                >
+                  <span
+                    className={`flex h-9 w-9 shrink-0 items-center justify-center overflow-hidden rounded-xl border ${
+                      isDark ? 'border-white/10 bg-[#1A1C24]' : 'border-slate-200 bg-white'
+                    }`}
+                  >
+                    {companyLogoUrl ? (
+                      <img
+                        src={companyLogoUrl}
+                        alt={companyDisplayName}
+                        className="h-full w-full object-contain p-1"
+                      />
+                    ) : (
+                      <span className="flex h-full w-full items-center justify-center bg-gradient-to-br from-[#0000FF] to-[#000080] text-[11px] font-extrabold text-white">
+                        {companyInitials}
+                      </span>
+                    )}
+                  </span>
+                  <div className="min-w-0 leading-tight">
+                    <span className={`block text-[10px] font-semibold ${mutedText}`}>
+                      {isAr ? 'تابع لشركة' : 'Member of'}
+                    </span>
+                    <span className="mt-0.5 block truncate text-xs font-extrabold transition group-hover:text-[#0000FF]">
+                      {companyDisplayName}
+                    </span>
+                  </div>
+                  <ArrowUpRight
+                    className={`ms-1 h-4 w-4 shrink-0 transition-transform group-hover:-translate-y-0.5 group-hover:translate-x-0.5 ${mutedText} group-hover:text-[#0000FF]`}
+                  />
+                </button>
+              )
             )}
           </div>
         </section>
@@ -468,6 +545,69 @@ export const SettingsPanel: React.FC<SettingsPanelProps> = ({
               })}
           </div>
         </section>
+
+        {/* ==================== 2.5 COMPANY SEAT POLICY (Only for Company-Managed Solo Employees) ==================== */}
+        {isCompanyMember && memberPolicy && (
+          <section
+            id="company-workspace-policy"
+            className={`overflow-hidden rounded-2xl border ${cardSurface}`}
+          >
+            <div className={`flex items-center justify-between border-b px-5 py-3.5 ${divider}`}>
+              <div className="flex items-center gap-2">
+                <Building2 className="h-4 w-4 text-amber-500" />
+                <h3 className="text-xs font-extrabold uppercase tracking-wider">
+                  {isAr ? 'صلاحيات وسياسة الشركة' : 'Company Workspace Policy'}
+                </h3>
+              </div>
+              <span
+                className={`rounded-full px-2.5 py-0.5 text-[10px] font-bold ${
+                  isDark ? 'bg-amber-500/15 text-amber-300' : 'bg-amber-100 text-amber-800'
+                }`}
+              >
+                {isAr ? 'مُدار بواسطة الشركة' : 'Company-Managed Seat'}
+              </span>
+            </div>
+
+            <div className="divide-y divide-white/[0.06] px-5">
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-xs">
+                <span className={mutedText}>{isAr ? 'الشركة التابع لها' : 'Organization'}</span>
+                <span className="font-bold">{memberPolicy.companyName || currentWorkspace}</span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-xs">
+                <span className={mutedText}>{isAr ? 'مسؤول الحساب (الأدمن)' : 'Workspace Admin'}</span>
+                <span dir="ltr" className="font-semibold">
+                  {memberPolicy.companyOwnerEmail}
+                </span>
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-xs">
+                <span className={mutedText}>{isAr ? 'صلاحية اختيار القالب' : 'Template Permission'}</span>
+                {memberPolicy.allowTemplateSelection ? (
+                  <span className="inline-flex items-center gap-1 font-bold text-emerald-500">
+                    <CheckCircle2 className="h-3.5 w-3.5" />
+                    <span>{isAr ? 'مسموح باختيار أي قالب' : 'Can choose any template'}</span>
+                  </span>
+                ) : (
+                  <span className="inline-flex items-center gap-1 font-bold text-amber-500">
+                    <Lock className="h-3.5 w-3.5" />
+                    <span>
+                      {isAr
+                        ? `مقفول على قالب: ${memberPolicy.assignedTemplate}`
+                        : `Locked to: ${memberPolicy.assignedTemplate}`}
+                    </span>
+                  </span>
+                )}
+              </div>
+              <div className="flex flex-wrap items-center justify-between gap-2 py-3.5 text-xs">
+                <span className={mutedText}>{isAr ? 'الاشتراك وحذف الحساب' : 'Billing & Account Deletion'}</span>
+                <span className={mutedText}>
+                  {isAr
+                    ? 'تتم الإدارة بالكامل عبر مسؤول الشركة فقط'
+                    : 'Managed exclusively by your company admin'}
+                </span>
+              </div>
+            </div>
+          </section>
+        )}
 
         {/* ==================== 3. SUBSCRIPTION & BILLING (Hidden for company employees) ==================== */}
         {!isCompanyMember && (

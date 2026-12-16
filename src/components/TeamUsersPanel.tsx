@@ -146,7 +146,7 @@ export const TeamUsersPanel: React.FC<TeamUsersPanelProps> = ({
   const [username, setUsername] = useState('');
   const [usernameTouched, setUsernameTouched] = useState(false);
   const [allowTemplateSelection, setAllowTemplateSelection] = useState(true);
-  const [assignedTemplate, setAssignedTemplate] = useState<TemplateId>('showcase');
+  const [assignedTemplate, setAssignedTemplate] = useState<TemplateId>('minimal-verified');
   const [sendInviteOnAdd, setSendInviteOnAdd] = useState(true);
   const [savingUser, setSavingUser] = useState(false);
   const [formError, setFormError] = useState<string | null>(null);
@@ -166,7 +166,7 @@ export const TeamUsersPanel: React.FC<TeamUsersPanelProps> = ({
   const [bulkFileName, setBulkFileName] = useState<string | null>(null);
   const [bulkRows, setBulkRows] = useState<ParsedExcelRow[]>([]);
   const [bulkDefaultAllowTemplate, setBulkDefaultAllowTemplate] = useState(false);
-  const [bulkDefaultTemplate, setBulkDefaultTemplate] = useState<TemplateId>('showcase');
+  const [bulkDefaultTemplate, setBulkDefaultTemplate] = useState<TemplateId>('minimal-verified');
   const [bulkSendInvites, setBulkSendInvites] = useState(true);
   const [bulkImporting, setBulkImporting] = useState(false);
   const [bulkError, setBulkError] = useState<string | null>(null);
@@ -261,7 +261,7 @@ export const TeamUsersPanel: React.FC<TeamUsersPanelProps> = ({
     setUsername('');
     setUsernameTouched(false);
     setAllowTemplateSelection(true);
-    setAssignedTemplate('showcase');
+    setAssignedTemplate('minimal-verified');
     setSendInviteOnAdd(true);
     setFormError(null);
     setEditorOpen(true);
@@ -468,7 +468,7 @@ export const TeamUsersPanel: React.FC<TeamUsersPanelProps> = ({
         Email: 'sarah.ahmed@company.com',
         Username: 'sarah.ahmed',
         'Allow Template Selection': 'Yes',
-        'Assigned Template': 'showcase',
+        'Assigned Template': 'minimal-verified',
       },
       {
         'Full Name': 'Omar Khaled',

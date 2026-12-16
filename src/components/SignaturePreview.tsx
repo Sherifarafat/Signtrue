@@ -12,8 +12,6 @@ import {
   MessageCircle,
   Sparkles,
   Link2,
-  Smartphone,
-  Briefcase,
 } from 'lucide-react';
 import { VerifiedBadgeIcon } from './VerifiedBadgeIcon';
 import type {
@@ -457,63 +455,558 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
 
   // Template-specific layouts
   const renderSignatureCore = () => {
+    if (config.template === 'fintech-pill') {
+      const cardBorder = darkInbox ? 'rgba(255,255,255,0.1)' : '#ECEEF2';
+      const cardSurface = darkInbox ? '#11131A' : '#FFFFFF';
+      const brandAccent = config.accentColor || '#5B3E96';
+      const darkPillBg = darkInbox ? '#F8FAFC' : '#181A24';
+      const darkPillText = darkInbox ? '#0F172A' : '#FFFFFF';
+      const mintBg = '#8CE09B';
+      const mintIconInk = '#111827';
+      const contactInk = darkInbox ? '#E2E8F0' : '#111827';
+      const roleCompanyPill = [config.jobTitle?.trim(), config.company?.trim()]
+        .filter(Boolean)
+        .join(' ');
+      const avatarW = compact ? 64 : 88;
+      const avatarH = compact ? 86 : 118;
+      const shapeCls =
+        config.avatarShape === 'square'
+          ? 'rounded-none'
+          : config.avatarShape === 'rounded'
+          ? 'rounded-2xl'
+          : 'rounded-full';
+
+      return (
+        <div
+          key={`fintech-pill-${replayKey}`}
+          className="ce-card-in overflow-hidden rounded-[14px] border"
+          style={{
+            borderColor: cardBorder,
+            backgroundColor: cardSurface,
+            padding: compact ? '14px 14px' : '20px 24px',
+          }}
+        >
+          <div className={`flex items-center ${compact ? 'gap-3.5' : 'gap-6'}`}>
+            {/* Left Soft-Tinted Vertical Oval/Capsule Portrait */}
+            {config.showAvatar && (
+              <div
+                className={`ce-portrait-reveal ce-single-sheen relative shrink-0 overflow-hidden ${shapeCls}`}
+                style={{
+                  width: avatarW,
+                  height: avatarH,
+                  backgroundColor: `${brandAccent}24`,
+                }}
+              >
+                {config.avatarUrl ? (
+                  <img
+                    src={config.avatarUrl}
+                    alt={config.fullName}
+                    className="h-full w-full object-cover object-top"
+                  />
+                ) : (
+                  <div
+                    className="flex h-full w-full items-center justify-center font-extrabold tracking-tight"
+                    style={{
+                      color: brandAccent,
+                      fontSize: Math.round(avatarW * 0.38),
+                    }}
+                  >
+                    {avatarInitials}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Right Identity + Dark Asymmetric Pill + Mint Contact Row */}
+            <div className="min-w-0 flex-1">
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  {/* Bold Brand Name */}
+                  <div
+                    className="flex items-center gap-1.5 font-extrabold tracking-[-0.025em]"
+                    style={{
+                      fontSize: compact ? '19px' : `${config.fontSize + 13}px`,
+                      color: brandAccent,
+                      lineHeight: 1.12,
+                    }}
+                  >
+                    <span className="anim-min-name truncate">{config.fullName}</span>
+                    {config.showVerifiedBadge && (
+                      <span
+                        title="Verified"
+                        className="anim-min-badge inline-flex shrink-0 items-center"
+                      >
+                        <VerifiedBadgeIcon className="h-[18px] w-[18px]" />
+                      </span>
+                    )}
+                  </div>
+
+                  {/* Asymmetric Dark Pill Badge (sharp top-left, semicircular pill right) */}
+                  {roleCompanyPill && (
+                    <div className="anim-min-role mt-2">
+                      <span
+                        className="inline-block px-3.5 py-1 text-[12px] font-medium tracking-tight"
+                        style={{
+                          backgroundColor: darkPillBg,
+                          color: darkPillText,
+                          borderRadius: '3px 9999px 9999px 12px',
+                        }}
+                      >
+                        {roleCompanyPill}
+                      </span>
+                    </div>
+                  )}
+                </div>
+
+                {/* Top-Right Company Logo or Pastel Wordmark */}
+                {config.showLogo && (config.logoUrl || config.company || config.logoText) && (
+                  <div className="anim-min-logo shrink-0 self-start">
+                    {config.logoUrl ? (
+                      <img
+                        src={config.logoUrl}
+                        alt={config.company || config.logoText}
+                        className="h-10 max-w-[125px] object-contain"
+                      />
+                    ) : (
+                      <span
+                        className="block font-extrabold tracking-[-0.02em]"
+                        style={{
+                          fontSize: compact ? '15px' : '21px',
+                          color: `${brandAccent}73`,
+                          lineHeight: 1.1,
+                        }}
+                      >
+                        {config.company || config.logoText}
+                      </span>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Horizontal Mint-Green Contact Row (Email · Phone · Website) */}
+              <div
+                className="mt-4 flex flex-wrap items-center gap-x-5 gap-y-2"
+                style={{ fontSize: compact ? '11px' : '12px', color: contactInk }}
+              >
+                {config.email && (
+                  <a
+                    href={`mailto:${config.email}`}
+                    className="anim-min-phone inline-flex items-center gap-2 font-medium transition hover:opacity-80"
+                    style={{ color: contactInk }}
+                  >
+                    <span
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                      style={{ backgroundColor: mintBg, color: mintIconInk }}
+                    >
+                      <Mail className="h-3.5 w-3.5 stroke-[2.2]" />
+                    </span>
+                    <span className="truncate">{config.email}</span>
+                  </a>
+                )}
+
+                {config.phone && (
+                  <a
+                    href={`tel:${config.phone.replace(/\s+/g, '')}`}
+                    className="anim-min-email inline-flex items-center gap-2 font-medium transition hover:opacity-80"
+                    style={{ color: contactInk }}
+                  >
+                    <span
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                      style={{ backgroundColor: mintBg, color: mintIconInk }}
+                    >
+                      <Phone className="h-3.5 w-3.5 stroke-[2.2]" />
+                    </span>
+                    <span dir="ltr" className="truncate">
+                      {config.phone}
+                    </span>
+                  </a>
+                )}
+
+                {config.website && (
+                  <a
+                    href={normalizeHref(config.website)}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="anim-min-web inline-flex items-center gap-2 font-medium transition hover:opacity-80"
+                    style={{ color: contactInk }}
+                  >
+                    <span
+                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
+                      style={{ backgroundColor: mintBg, color: mintIconInk }}
+                    >
+                      <Globe className="h-3.5 w-3.5 stroke-[2.2]" />
+                    </span>
+                    <span className="truncate">{config.website}</span>
+                  </a>
+                )}
+              </div>
+
+              {/* Synced Social Icons & Custom Links (from Info & Data) */}
+              {enabledSocials.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {enabledSocials.map((soc, idx) => {
+                    const ink = resolveSocialInk(soc.id);
+                    const bg =
+                      socialStyle === 'black'
+                        ? darkInbox
+                          ? '#1E2230'
+                          : '#F1F2F6'
+                        : socialStyle === 'custom'
+                        ? `${socialCustomColor}1A`
+                        : `${ink}16`;
+                    return (
+                      <a
+                        key={`ft-soc-${soc.id}-${replayKey}`}
+                        href={normalizeHref(soc.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={soc.label}
+                        className="ce-icon-in inline-flex h-6 w-6 items-center justify-center rounded-full transition-transform hover:scale-110"
+                        style={{
+                          backgroundColor: bg,
+                          color: ink,
+                          animationDelay: `${700 + idx * 55}ms`,
+                        }}
+                      >
+                        <span className="scale-[0.85] inline-flex items-center justify-center">
+                          {renderSocialGlyph(soc.id)}
+                        </span>
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
+
+              {customLinksEl}
+            </div>
+          </div>
+
+          {bannerEl}
+        </div>
+      );
+    }
+
+    if (config.template === 'editorial-mono') {
+      const cardBorder = darkInbox ? 'rgba(255,255,255,0.1)' : '#EAECEF';
+      const cardSurface = darkInbox ? '#11131A' : '#FFFFFF';
+      const monoInk = darkInbox ? '#F8FAFC' : '#111827';
+      const monoSub = darkInbox ? '#94A3B8' : '#4B5563';
+      const monoMuted = darkInbox ? '#94A3B8' : '#6B7280';
+      const ruleColor = darkInbox ? 'rgba(255,255,255,0.28)' : '#9CA3AF';
+      const pillBorder = darkInbox ? 'rgba(255,255,255,0.24)' : '#9CA3AF';
+      const firstName =
+        (config.fullName || 'Eliot').trim().split(/\s+/).filter(Boolean)[0] || 'Signature';
+
+      const infoLines = [
+        config.jobTitle?.trim(),
+        config.company?.trim(),
+        config.phone?.trim(),
+      ].filter(Boolean) as string[];
+
+      // Barcode bar widths matching the exact monochrome editorial aesthetic
+      const barcodePattern = [2, 1, 1, 2, 1, 3, 1, 1, 2, 1, 1, 3, 1, 2, 1, 1, 2, 1, 2];
+
+      return (
+        <div
+          key={`editorial-mono-${replayKey}`}
+          className="ce-card-in overflow-hidden rounded-[10px] border"
+          style={{
+            borderColor: cardBorder,
+            backgroundColor: cardSurface,
+          }}
+        >
+          <div
+            className={`grid items-stretch ${
+              compact
+                ? 'grid-cols-1 gap-3 px-4 py-4'
+                : 'grid-cols-[1.05fr_0.82fr_1.32fr] gap-2'
+            }`}
+          >
+            {/* COLUMN 1 — LEFT: Greeting + Full Name + Horizontal Rule & Job Title */}
+            <div
+              className={`flex flex-col justify-center ${
+                compact ? '' : 'py-5 ps-6 pe-2'
+              }`}
+            >
+              <div
+                className="anim-min-role font-normal tracking-tight"
+                style={{
+                  fontSize: compact ? '11.5px' : '12.5px',
+                  color: monoSub,
+                }}
+              >
+                Hey I&apos;m
+              </div>
+
+              <div
+                className="mt-1 flex items-center gap-1.5 font-medium tracking-[-0.025em]"
+                style={{
+                  fontSize: compact ? '21px' : `${config.fontSize + 12}px`,
+                  color: monoInk,
+                  lineHeight: 1.12,
+                }}
+              >
+                <span className="anim-min-name">{config.fullName || 'Eliot Elder'}</span>
+                {config.showVerifiedBadge && (
+                  <span
+                    title="Verified"
+                    className="anim-min-badge inline-flex shrink-0 items-center"
+                  >
+                    <VerifiedBadgeIcon className="h-[16px] w-[16px]" />
+                  </span>
+                )}
+              </div>
+
+              {(config.jobTitle || config.company) && (
+                <div className="mt-2.5 flex items-center gap-2">
+                  {config.showDivider && (
+                    <span
+                      className="anim-min-bar inline-block h-[1px] w-6 shrink-0"
+                      style={{ backgroundColor: ruleColor }}
+                    />
+                  )}
+                  <span
+                    className="anim-min-role truncate font-normal"
+                    style={{
+                      fontSize: compact ? '10.5px' : '11px',
+                      color: monoMuted,
+                    }}
+                  >
+                    {config.jobTitle || config.company}
+                  </span>
+                </div>
+              )}
+            </div>
+
+            {/* COLUMN 2 — CENTER: Flush-Bottom Monochrome B&W Portrait */}
+            {config.showAvatar && (
+              <div
+                className={`flex items-end justify-center ${
+                  compact ? 'pt-1' : 'pt-3'
+                }`}
+              >
+                <div
+                  className={`ce-portrait-reveal ce-single-sheen relative overflow-hidden ${
+                    config.avatarShape === 'circle'
+                      ? 'mb-3 rounded-full'
+                      : config.avatarShape === 'rounded'
+                      ? 'rounded-t-2xl'
+                      : 'rounded-none'
+                  }`}
+                  style={{
+                    width: compact ? 92 : 118,
+                    height: compact ? 106 : 144,
+                    backgroundColor: config.avatarUrl
+                      ? 'transparent'
+                      : darkInbox
+                      ? '#1E2230'
+                      : '#E5E7EB',
+                  }}
+                >
+                  {config.avatarUrl ? (
+                    <img
+                      src={config.avatarUrl}
+                      alt={config.fullName}
+                      className="h-full w-full object-cover object-top"
+                      style={{
+                        filter: 'grayscale(100%) contrast(1.06)',
+                        mixBlendMode: darkInbox ? 'normal' : 'multiply',
+                      }}
+                    />
+                  ) : (
+                    <div
+                      className="flex h-full w-full items-center justify-center font-extrabold tracking-tight"
+                      style={{
+                        background: darkInbox
+                          ? 'linear-gradient(180deg, #272B3A 0%, #161822 100%)'
+                          : 'linear-gradient(180deg, #E5E7EB 0%, #CBD5E1 100%)',
+                        color: darkInbox ? '#E2E8F0' : '#111827',
+                        fontSize: compact ? 28 : 34,
+                      }}
+                    >
+                      {avatarInitials}
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+
+            {/* COLUMN 3 — RIGHT: Black Social Circles + Outlined Email Pill + Bio + Barcode & Handwritten Signature */}
+            <div
+              className={`flex flex-col justify-between ${
+                compact ? 'pt-1' : 'py-4 pe-5 ps-2'
+              }`}
+            >
+              {/* Top Row: Solid Black Social Circles + Outlined Email Pill */}
+              <div className="flex flex-wrap items-center gap-1.5">
+                {enabledSocials.map((soc, idx) => {
+                  const circleBg =
+                    socialStyle === 'custom'
+                      ? socialCustomColor
+                      : darkInbox
+                      ? '#F8FAFC'
+                      : '#111827';
+                  const circleFg =
+                    socialStyle === 'custom'
+                      ? '#FFFFFF'
+                      : darkInbox
+                      ? '#0F172A'
+                      : '#FFFFFF';
+                  return (
+                    <a
+                      key={`mono-soc-${soc.id}-${replayKey}`}
+                      href={normalizeHref(soc.url)}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={soc.label}
+                      className="ce-icon-in inline-flex h-[24px] w-[24px] shrink-0 items-center justify-center rounded-full transition-transform hover:scale-110"
+                      style={{
+                        backgroundColor: circleBg,
+                        color: circleFg,
+                        animationDelay: `${420 + idx * 55}ms`,
+                      }}
+                    >
+                      <span className="scale-[0.82] inline-flex items-center justify-center">
+                        {renderSocialGlyph(soc.id)}
+                      </span>
+                    </a>
+                  );
+                })}
+
+                {config.email && (
+                  <a
+                    href={`mailto:${config.email}`}
+                    className="ce-line-in inline-flex max-w-full items-center gap-1.5 rounded-full border px-2.5 py-[4px] text-[10px] font-normal transition hover:opacity-80"
+                    style={{
+                      borderColor: pillBorder,
+                      color: monoSub,
+                      animationDelay: '520ms',
+                    }}
+                  >
+                    <Mail className="h-3 w-3 shrink-0" style={{ color: monoMuted }} />
+                    <span className="truncate">{config.email}</span>
+                  </a>
+                )}
+              </div>
+
+              {/* Middle Row: Title, Company & Phone from Info & Data */}
+              {infoLines.length > 0 && (
+                <div
+                  className="ce-line-in mt-2.5 space-y-0.5 leading-[1.45]"
+                  style={{
+                    fontSize: '10px',
+                    color: monoMuted,
+                    animationDelay: '600ms',
+                  }}
+                >
+                  {config.jobTitle?.trim() && (
+                    <div className="truncate font-medium" style={{ color: monoSub }}>
+                      {config.jobTitle.trim()}
+                    </div>
+                  )}
+                  {config.company?.trim() && (
+                    <div className="truncate">{config.company.trim()}</div>
+                  )}
+                  {config.phone?.trim() && (
+                    <div className="truncate" dir="ltr">
+                      <a
+                        href={`tel:${config.phone.replace(/\s+/g, '')}`}
+                        className="hover:underline"
+                        style={{ color: monoMuted }}
+                      >
+                        {config.phone.trim()}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Custom Links (if enabled in Info & Data) */}
+              {customLinksEl}
+
+              {/* Bottom Row: Mini Barcode (Left) + Handwritten First-Name Signature (Right) */}
+              <div
+                className="ce-line-in mt-3 flex items-end justify-between gap-2"
+                style={{ animationDelay: '700ms' }}
+              >
+                {/* Crisp Monochrome Mini Barcode */}
+                <svg
+                  width="64"
+                  height="15"
+                  viewBox="0 0 64 15"
+                  fill="none"
+                  aria-hidden="true"
+                  className="shrink-0 opacity-85"
+                >
+                  {(() => {
+                    let x = 0;
+                    return barcodePattern.map((w, idx) => {
+                      const draw = idx % 2 === 0;
+                      const rx = x;
+                      x += w + 1;
+                      if (!draw) return null;
+                      return (
+                        <rect
+                          key={idx}
+                          x={rx}
+                          y={0}
+                          width={w}
+                          height={15}
+                          fill={monoInk}
+                        />
+                      );
+                    });
+                  })()}
+                </svg>
+
+                {/* Handwritten Cursive Signature + Curved Ink Underline */}
+                <div className="flex flex-col items-end leading-none">
+                  <span
+                    className="anim-handwrite inline-block font-bold"
+                    style={{
+                      fontFamily: "'Caveat', cursive",
+                      fontSize: compact ? '20px' : '22px',
+                      color: monoInk,
+                      lineHeight: 0.9,
+                    }}
+                  >
+                    {firstName}
+                  </span>
+                  <svg
+                    width="44"
+                    height="6"
+                    viewBox="0 0 44 6"
+                    fill="none"
+                    className="-mt-0.5 overflow-visible"
+                    aria-hidden="true"
+                  >
+                    <path
+                      d="M2 4.5 C 14 1.5, 30 1.2, 42 3.2"
+                      stroke={monoInk}
+                      strokeWidth="1.25"
+                      strokeLinecap="round"
+                      className="anim-stroke-draw"
+                      opacity="0.78"
+                    />
+                  </svg>
+                </div>
+              </div>
+            </div>
+          </div>
+
+          {bannerEl}
+        </div>
+      );
+    }
+
     if (config.template === 'minimal-verified') {
       const cardBorder = darkInbox ? 'rgba(255,255,255,0.1)' : '#DCDFE6';
       const cardSurface = darkInbox ? '#11131A' : '#FFFFFF';
       const iconCircleBg = darkInbox ? '#1D202C' : '#F1F2F6';
-      const iconCircleInk = darkInbox ? '#A5B4FC' : '#283290';
       const goldAccent = config.accentColor || '#F5A623';
       const roleCompanyLine = [config.jobTitle, config.company].filter(Boolean).join(', ');
-      const whatsappLink = config.socialLinks.find((s) => s.id === 'whatsapp')?.url;
-      const linkedinLink = config.socialLinks.find((s) => s.id === 'linkedin')?.url;
-
-      const actionButtons = [
-        config.phone
-          ? {
-              id: 'phone',
-              label: 'Call',
-              href: `tel:${config.phone.replace(/\s+/g, '')}`,
-              icon: <Smartphone className="h-3.5 w-3.5" />,
-            }
-          : null,
-        config.email
-          ? {
-              id: 'email',
-              label: 'Email',
-              href: `mailto:${config.email}`,
-              icon: <Mail className="h-3.5 w-3.5" />,
-            }
-          : null,
-        {
-          id: 'chat',
-          label: 'WhatsApp',
-          href: whatsappLink
-            ? normalizeHref(whatsappLink)
-            : `https://wa.me/${config.phone.replace(/[^\d]/g, '') || '200000000000'}`,
-          icon: <MessageCircle className="h-3.5 w-3.5" />,
-        },
-        config.website
-          ? {
-              id: 'web',
-              label: 'Website',
-              href: normalizeHref(config.website),
-              icon: <Globe className="h-3.5 w-3.5" />,
-            }
-          : null,
-        {
-          id: 'profile',
-          label: 'LinkedIn',
-          href: linkedinLink ? normalizeHref(linkedinLink) : 'https://www.linkedin.com/',
-          icon: <Briefcase className="h-3.5 w-3.5" />,
-        },
-      ].filter(Boolean) as {
-        id: string;
-        label: string;
-        href: string;
-        icon: React.ReactNode;
-      }[];
-
       const avatarBoxSize = compact ? 84 : 112;
+      const logoBoxSize = compact ? 59 : 73; // +40% larger company logo
 
       return (
         <div
@@ -586,13 +1079,15 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                   )}
                 </div>
 
-                {/* Right Circular Brand Emblem / Uploaded Logo (Frames 16-21 fade + scale) */}
+                {/* Right Brand Emblem / Uploaded Logo (+40% larger) */}
                 {config.showLogo && (
                   <div
-                    className="anim-min-logo flex shrink-0 items-center justify-center overflow-hidden rounded-full"
+                    className={`anim-min-logo flex shrink-0 items-center justify-center overflow-hidden ${
+                      config.logoUrl ? 'rounded-xl' : 'rounded-full'
+                    }`}
                     style={{
-                      width: compact ? 42 : 52,
-                      height: compact ? 42 : 52,
+                      width: logoBoxSize,
+                      height: logoBoxSize,
                     }}
                   >
                     {config.logoUrl ? (
@@ -652,35 +1147,37 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                 {config.website && <div className="anim-min-web truncate">{config.website}</div>}
               </div>
 
-              {/* 5 Soft Circular Action Icon Buttons — staggered one-shot entrance then stillness */}
-              <div className="mt-3 flex flex-wrap items-center gap-1.5">
-                {actionButtons.map((btn, idx) => {
-                  const ink = resolveSocialInk(btn.id);
-                  const circleBg =
-                    socialStyle === 'black'
-                      ? iconCircleBg
-                      : socialStyle === 'custom'
-                      ? `${socialCustomColor}1A`
-                      : `${ink}16`;
-                  return (
-                    <a
-                      key={`min-act-${btn.id}-${replayKey}`}
-                      href={btn.href}
-                      target={btn.id === 'phone' || btn.id === 'email' ? undefined : '_blank'}
-                      rel="noopener noreferrer"
-                      title={btn.label}
-                      className="ce-icon-in inline-flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110"
-                      style={{
-                        backgroundColor: circleBg,
-                        color: ink,
-                        animationDelay: `${740 + idx * 65}ms`,
-                      }}
-                    >
-                      {btn.icon}
-                    </a>
-                  );
-                })}
-              </div>
+              {/* Footer Social Links synced directly from Info & Data options */}
+              {enabledSocials.length > 0 && (
+                <div className="mt-3 flex flex-wrap items-center gap-1.5">
+                  {enabledSocials.map((soc, idx) => {
+                    const ink = resolveSocialInk(soc.id);
+                    const circleBg =
+                      socialStyle === 'black'
+                        ? iconCircleBg
+                        : socialStyle === 'custom'
+                        ? `${socialCustomColor}1A`
+                        : `${ink}16`;
+                    return (
+                      <a
+                        key={`min-soc-${soc.id}-${replayKey}`}
+                        href={normalizeHref(soc.url)}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                        title={soc.label}
+                        className="ce-icon-in inline-flex h-7 w-7 items-center justify-center rounded-full transition-transform hover:scale-110"
+                        style={{
+                          backgroundColor: circleBg,
+                          color: ink,
+                          animationDelay: `${740 + idx * 65}ms`,
+                        }}
+                      >
+                        {renderSocialGlyph(soc.id)}
+                      </a>
+                    );
+                  })}
+                </div>
+              )}
 
               {customLinksEl}
             </div>

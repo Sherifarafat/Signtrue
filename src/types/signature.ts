@@ -45,6 +45,8 @@ export interface AuthUser {
 export type TemplateId =
   | 'showcase'
   | 'minimal-verified'
+  | 'editorial-mono'
+  | 'fintech-pill'
   | 'executive'
   | 'creative-card'
   | 'minimal-editorial'

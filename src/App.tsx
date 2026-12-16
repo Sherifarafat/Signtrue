@@ -12,7 +12,6 @@ import type {
 } from './types/signature';
 import { DEFAULT_SIGNATURE, INITIAL_SAVED_SIGNATURES } from './data/presets';
 import { Navbar } from './components/Navbar';
-import { LandingPage } from './components/LandingPage';
 import { SignatureStudio } from './components/SignatureStudio';
 import { TeamDashboard } from './components/TeamDashboard';
 import { AuthPage } from './components/AuthPage';
@@ -44,11 +43,10 @@ function getInitialRoute(): { view: AppView; authMode: AuthMode; isRecovery: boo
   if (hash === 'reset-password' || hash.includes('type=recovery')) {
     return { view: 'auth', authMode: 'login', isRecovery: true };
   }
-  if (hash === 'login') return { view: 'auth', authMode: 'login', isRecovery: false };
   if (hash === 'signup') return { view: 'auth', authMode: 'signup', isRecovery: false };
-  if (hash === 'studio') return { view: 'studio', authMode: 'signup', isRecovery: false };
-  if (hash === 'dashboard') return { view: 'dashboard', authMode: 'signup', isRecovery: false };
-  return { view: 'landing', authMode: 'signup', isRecovery: false };
+  if (hash === 'studio') return { view: 'studio', authMode: 'login', isRecovery: false };
+  if (hash === 'dashboard') return { view: 'dashboard', authMode: 'login', isRecovery: false };
+  return { view: 'auth', authMode: 'login', isRecovery: false };
 }
 
 export default function App() {
@@ -87,6 +85,10 @@ export default function App() {
           return parsed.map((item) => ({
             ...DEFAULT_SIGNATURE,
             ...item,
+            template:
+              item.template === 'editorial-mono' || item.template === 'fintech-pill'
+                ? (item.template as TemplateId)
+                : ('minimal-verified' as TemplateId),
             showVerifiedBadge:
               typeof item.showVerifiedBadge === 'boolean'
                 ? item.showVerifiedBadge
@@ -185,6 +187,10 @@ export default function App() {
     getCurrentSessionUser().then((sessionUser) => {
       if (sessionUser) {
         applyAuthenticatedUser(sessionUser);
+        if (!initialRoute.isRecovery && viewRef.current === 'auth') {
+          setView('dashboard');
+          window.history.replaceState(null, '', `${window.location.pathname}#dashboard`);
+        }
       } else if (!pendingAuthCallback) {
         setUser(null);
       }
@@ -219,6 +225,9 @@ export default function App() {
         setUser(null);
         setMemberPolicy(null);
         setActiveConfig(DEFAULT_SIGNATURE);
+        setView('auth');
+        setAuthMode('login');
+        window.history.replaceState(null, '', `${window.location.pathname}#login`);
       },
     });
 
@@ -320,7 +329,9 @@ export default function App() {
           template:
             memberPolicy && !memberPolicy.allowTemplateSelection
               ? memberPolicy.assignedTemplate
-              : remote.template,
+              : remote.template === 'editorial-mono' || remote.template === 'fintech-pill'
+              ? remote.template
+              : 'minimal-verified',
         }));
       }
     });
@@ -330,28 +341,17 @@ export default function App() {
   }, [user?.email, memberPolicy]);
 
   const navigate = (nextView: AppView, nextAuthMode?: AuthMode) => {
-    setView(nextView);
-    if (nextAuthMode) setAuthMode(nextAuthMode);
-    if (nextView === 'auth') {
-      window.history.replaceState(null, '', `#${nextAuthMode || authMode}`);
-    } else if (nextView === 'landing') {
-      window.history.replaceState(null, '', '#');
+    const resolvedView: AppView = nextView === 'landing' ? 'auth' : nextView;
+    const resolvedAuthMode: AuthMode =
+      nextView === 'landing' ? 'login' : nextAuthMode || authMode;
+    setView(resolvedView);
+    if (nextAuthMode || nextView === 'landing') setAuthMode(resolvedAuthMode);
+    if (resolvedView === 'auth') {
+      window.history.replaceState(null, '', `#${resolvedAuthMode}`);
     } else {
-      window.history.replaceState(null, '', `#${nextView}`);
+      window.history.replaceState(null, '', `#${resolvedView}`);
     }
     window.scrollTo({ top: 0, behavior: 'smooth' });
-  };
-
-  const handleOpenTemplateInStudio = (
-    template: TemplateId,
-    overrides?: Partial<SignatureConfig>
-  ) => {
-    setActiveConfig((prev) => ({
-      ...prev,
-      ...overrides,
-      template,
-    }));
-    navigate('studio');
   };
 
   const handleAuthSuccess = (loggedInUser: AuthUser) => {
@@ -403,7 +403,7 @@ export default function App() {
     setUser(null);
     setSavedSignatures(INITIAL_SAVED_SIGNATURES);
     setActiveConfig(DEFAULT_SIGNATURE);
-    navigate('landing');
+    navigate('auth', 'login');
   };
 
   const handleSaveSignature = (sig: SignatureConfig) => {
@@ -471,7 +471,7 @@ export default function App() {
     );
   };
 
-  if (view === 'auth') {
+  if (view === 'auth' || view === 'landing') {
     return (
       <AuthPage
         lang={lang}
@@ -486,7 +486,7 @@ export default function App() {
         setTheme={setAuthTheme}
         onBack={() => {
           setIsPasswordRecovery(false);
-          navigate('landing');
+          navigate('auth', 'login');
         }}
         onAuthSuccess={handleAuthSuccess}
         isPasswordRecovery={isPasswordRecovery}
@@ -525,7 +525,7 @@ export default function App() {
         onDuplicateSignature={handleDuplicateSignature}
         onDeleteSignature={handleDeleteSignature}
         onToggleStatus={handleToggleStatus}
-        onBackToLanding={() => navigate('landing')}
+        onBackToLanding={() => navigate('dashboard')}
         onSignOut={() => {
           void handleSignOut(true);
         }}
@@ -546,19 +546,11 @@ export default function App() {
         user={user}
         onOpenAuth={(m) => navigate('auth', m)}
         onSignOut={() => {
-          void handleSignOut(false);
+          void handleSignOut(true);
         }}
       />
 
       <main>
-        {view === 'landing' && (
-          <LandingPage
-            lang={lang}
-            setView={(v) => navigate(v)}
-            onOpenTemplateInStudio={handleOpenTemplateInStudio}
-          />
-        )}
-
         {view === 'studio' && (
           <SignatureStudio
             lang={lang}

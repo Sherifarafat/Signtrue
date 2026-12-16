@@ -40,21 +40,13 @@ interface CompanyUserRow {
 
 export function normalizeTemplateId(value?: string | null): TemplateId {
   const cleaned = (value || '').trim().toLowerCase().replace(/\s+/g, '-');
-  if (VALID_TEMPLATE_IDS.includes(cleaned as TemplateId)) {
-    return cleaned as TemplateId;
+  if (cleaned === 'editorial-mono' || cleaned === 'monochrome-editorial') {
+    return 'editorial-mono';
   }
-  const aliases: Record<string, TemplateId> = {
-    'creator-showcase': 'showcase',
-    'verified-clean': 'minimal-verified',
-    'minimal': 'minimal-verified',
-    'executive-pro': 'executive',
-    'creative': 'creative-card',
-    'editorial': 'minimal-editorial',
-    'split': 'split-brand',
-    'founder': 'founder-script',
-    'agency': 'agency-compact',
-  };
-  return aliases[cleaned] || 'showcase';
+  if (cleaned === 'fintech-pill') {
+    return 'fintech-pill';
+  }
+  return 'minimal-verified';
 }
 
 export function sanitizeUsername(raw: string, fallbackEmail?: string): string {
