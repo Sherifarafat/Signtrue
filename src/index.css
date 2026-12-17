@@ -624,6 +624,269 @@
     inset 0 1px 0 rgba(255, 255, 255, 0.35);
 }
 
+/* ================================
+   SIGNATURE FOOTER ANIMATIONS
+   ================================ */
+
+@keyframes ceFooterSlide {
+  0% {
+    opacity: 0;
+    transform: translateY(10px) scale(0.985);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0) scale(1);
+  }
+}
+
+@keyframes ceFooterShimmer {
+  0% {
+    transform: translateX(-140%) skewX(-22deg);
+  }
+  55%, 100% {
+    transform: translateX(260%) skewX(-22deg);
+  }
+}
+
+@keyframes ceFooterMarquee {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes ceFooterPulse {
+  0%, 100% {
+    transform: scale(1);
+    box-shadow: 0 0 0 0 rgba(0, 0, 255, 0);
+  }
+  50% {
+    transform: scale(1.012);
+    box-shadow: 0 6px 20px -4px rgba(15, 23, 42, 0.28);
+  }
+}
+
+@keyframes ceFooterReveal {
+  0% {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0.4;
+  }
+  100% {
+    clip-path: inset(0 0 0 0);
+    opacity: 1;
+  }
+}
+
+.ce-footer-slide {
+  animation: ceFooterSlide 0.65s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.ce-footer-shimmer {
+  position: relative;
+  overflow: hidden;
+}
+
+.ce-footer-shimmer::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  width: 42%;
+  background: linear-gradient(
+    90deg,
+    transparent,
+    rgba(255, 255, 255, 0.28),
+    transparent
+  );
+  animation: ceFooterShimmer 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.ce-footer-marquee-track {
+  display: inline-flex;
+  white-space: nowrap;
+  will-change: transform;
+  animation: ceFooterMarquee 10s linear infinite;
+}
+
+.ce-footer-pulse {
+  animation: ceFooterPulse 2.4s ease-in-out infinite;
+}
+
+.ce-footer-typewriter {
+  display: inline-block;
+  animation: ceFooterReveal 1.2s cubic-bezier(0.22, 1, 0.36, 1) both;
+}
+
+/* ================================
+   WHOLE-TEMPLATE ANIMATION PRESETS
+   ================================ */
+
+@keyframes ceTplCinematicCard {
+  0% {
+    opacity: 0;
+    transform: scale(0.92);
+    filter: blur(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
+    filter: blur(0px);
+  }
+}
+
+@keyframes ceTplCinematicItem {
+  0% {
+    opacity: 0;
+    transform: scale(0.94) translateY(5px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ceTplSlideRight {
+  0% {
+    opacity: 0;
+    transform: translateX(-22px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(0);
+  }
+}
+
+@keyframes ceTplElasticPop {
+  0% {
+    opacity: 0;
+    transform: scale(0.72) translateY(8px);
+  }
+  65% {
+    opacity: 1;
+    transform: scale(1.045) translateY(-1px);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes ceTplMinimalFade {
+  0% {
+    opacity: 0;
+    transform: translateY(3px);
+  }
+  100% {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+/* 2. Cinematic Zoom */
+.ce-anim-cinematic.ce-card-in {
+  animation: ceTplCinematicCard 0.85s cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+}
+.ce-anim-cinematic .ce-portrait-reveal,
+.ce-anim-cinematic .anim-min-avatar,
+.ce-anim-cinematic .ce-name-wipe,
+.ce-anim-cinematic .anim-min-name,
+.ce-anim-cinematic .ce-line-in,
+.ce-anim-cinematic .anim-min-role,
+.ce-anim-cinematic .anim-min-phone,
+.ce-anim-cinematic .anim-min-email,
+.ce-anim-cinematic .anim-min-web,
+.ce-anim-cinematic .ce-logo-in,
+.ce-anim-cinematic .anim-min-logo {
+  animation-name: ceTplCinematicItem;
+  animation-duration: 0.72s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  clip-path: none;
+}
+
+/* 3. Cascade Slide */
+.ce-anim-slide-cascade.ce-card-in {
+  animation: ceTplSlideRight 0.55s cubic-bezier(0.16, 1, 0.3, 1) 0ms both;
+}
+.ce-anim-slide-cascade .ce-portrait-reveal,
+.ce-anim-slide-cascade .anim-min-avatar,
+.ce-anim-slide-cascade .ce-name-wipe,
+.ce-anim-slide-cascade .anim-min-name,
+.ce-anim-slide-cascade .ce-line-in,
+.ce-anim-slide-cascade .anim-min-role,
+.ce-anim-slide-cascade .anim-min-phone,
+.ce-anim-slide-cascade .anim-min-email,
+.ce-anim-slide-cascade .anim-min-web,
+.ce-anim-slide-cascade .ce-icon-in,
+.ce-anim-slide-cascade .ce-logo-in,
+.ce-anim-slide-cascade .anim-min-logo {
+  animation-name: ceTplSlideRight;
+  animation-duration: 0.58s;
+  animation-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  clip-path: none;
+}
+
+/* 4. Elastic Pop */
+.ce-anim-elastic-pop.ce-card-in {
+  animation: ceTplElasticPop 0.68s cubic-bezier(0.34, 1.56, 0.64, 1) 0ms both;
+}
+.ce-anim-elastic-pop .ce-portrait-reveal,
+.ce-anim-elastic-pop .anim-min-avatar,
+.ce-anim-elastic-pop .ce-name-wipe,
+.ce-anim-elastic-pop .anim-min-name,
+.ce-anim-elastic-pop .ce-line-in,
+.ce-anim-elastic-pop .anim-min-role,
+.ce-anim-elastic-pop .anim-min-phone,
+.ce-anim-elastic-pop .anim-min-email,
+.ce-anim-elastic-pop .anim-min-web,
+.ce-anim-elastic-pop .ce-icon-in,
+.ce-anim-elastic-pop .ce-logo-in,
+.ce-anim-elastic-pop .anim-min-logo {
+  animation-name: ceTplElasticPop;
+  animation-duration: 0.62s;
+  animation-timing-function: cubic-bezier(0.34, 1.56, 0.64, 1);
+  clip-path: none;
+}
+
+/* 5. Minimal Fade */
+.ce-anim-minimal-fade.ce-card-in {
+  animation: ceTplMinimalFade 0.8s ease-out 0ms both;
+}
+.ce-anim-minimal-fade .ce-portrait-reveal,
+.ce-anim-minimal-fade .anim-min-avatar,
+.ce-anim-minimal-fade .ce-name-wipe,
+.ce-anim-minimal-fade .anim-min-name,
+.ce-anim-minimal-fade .ce-line-in,
+.ce-anim-minimal-fade .anim-min-role,
+.ce-anim-minimal-fade .anim-min-phone,
+.ce-anim-minimal-fade .anim-min-email,
+.ce-anim-minimal-fade .anim-min-web,
+.ce-anim-minimal-fade .ce-icon-in,
+.ce-anim-minimal-fade .ce-logo-in,
+.ce-anim-minimal-fade .anim-min-logo,
+.ce-anim-minimal-fade .ce-badge-pop,
+.ce-anim-minimal-fade .anim-min-badge {
+  animation-name: ceTplMinimalFade;
+  animation-duration: 0.7s;
+  animation-timing-function: ease-out;
+  clip-path: none;
+}
+.ce-anim-minimal-fade .ce-single-sheen::after {
+  animation: none !important;
+  opacity: 0 !important;
+}
+
+/* 6. Static (No Template Animation) */
+.ce-anim-none,
+.ce-anim-none * {
+  animation: none !important;
+  clip-path: none !important;
+}
+.ce-anim-none .ce-single-sheen::after {
+  display: none !important;
+}
+
 /* Custom thin scrollbars */
 ::-webkit-scrollbar {
   width: 6px;

@@ -8,11 +8,23 @@ import {
   Mail,
   MoreVertical,
   Reply,
+  ReplyAll,
+  Forward,
   ChevronDown,
+  ChevronLeft,
+  ChevronUp,
+  ChevronRight,
   User,
   Save,
   MailPlus,
   Check,
+  Star,
+  Flag,
+  Search,
+  Clock,
+  MoreHorizontal,
+  Grid3X3,
+  PenSquare,
 } from 'lucide-react';
 import type { SignatureConfig } from '../types/signature';
 import { SignaturePreview } from './SignaturePreview';
@@ -104,6 +116,15 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
   const [localReplay, setLocalReplay] = useState(0);
   const effectiveReplay = replayKey + localReplay;
 
+  const senderName = config.fullName?.trim() || 'Custom Esignature';
+  const senderInitials =
+    senderName
+      .split(/\s+/)
+      .filter(Boolean)
+      .slice(0, 2)
+      .map((p) => p[0]?.toUpperCase() || '')
+      .join('') || 'CE';
+
   const clientMeta: Record<PreviewClient, { label: string; icon: React.ReactNode }> = {
     gmail: { label: 'Gmail', icon: <GmailLogo /> },
     apple: { label: 'Apple Mail', icon: <AppleMailLogo /> },
@@ -122,70 +143,426 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
     ? 'text-zinc-400 hover:text-zinc-200'
     : 'text-slate-600 hover:text-slate-900';
 
-  const emailContent = (isPhone: boolean) => (
-    <div className="flex flex-1 flex-col bg-white text-[#1F1F1F]" dir="ltr">
-      {/* Gmail Action Toolbar */}
-      <div className="flex items-center justify-between px-4 pb-2.5 pt-2 text-[#444746]">
-        <ArrowLeft className="h-[19px] w-[19px] stroke-[1.9]" />
-        <div className="flex items-center gap-4.5">
-          <Archive className="h-[18px] w-[18px] stroke-[1.8]" />
-          <Trash2 className="h-[18px] w-[18px] stroke-[1.8]" />
-          <Mail className="h-[18px] w-[18px] stroke-[1.8]" />
-          <MoreVertical className="h-[18px] w-[18px] stroke-[1.8]" />
-        </div>
-      </div>
+  /* ============================================================
+     CLIENT-SPECIFIC EMAIL BODY (GMAIL | APPLE MAIL | OUTLOOK)
+     ============================================================ */
+  const renderClientEmailScreen = (isPhone: boolean) => {
+    // ------------------------------------------------------------
+    // 1. APPLE MAIL (iOS Mail App / macOS Mail Reading Pane)
+    // ------------------------------------------------------------
+    if (client === 'apple') {
+      return (
+        <div
+          className="flex flex-1 flex-col bg-white text-[#1C1C1E]"
+          style={{
+            fontFamily: "-apple-system, BlinkMacSystemFont, 'SF Pro Display', 'SF Pro Text', sans-serif",
+          }}
+          dir="ltr"
+        >
+          {/* iOS Apple Mail Top Nav Bar (Phone only; Desktop has native macOS titlebar) */}
+          {isPhone && (
+            <div className="flex items-center justify-between border-b border-[#E5E5EA] bg-[#F9F9FB] px-3.5 py-2 text-[#007AFF]">
+              <div className="flex items-center gap-0.5 text-[15px] font-medium">
+                <ChevronLeft className="h-5 w-5 stroke-[2.2]" />
+                <span>Inbox</span>
+              </div>
+              <div className="flex items-center gap-3.5">
+                <ChevronUp className="h-[19px] w-[19px] stroke-[2]" />
+                <ChevronDown className="h-[19px] w-[19px] stroke-[2] opacity-40" />
+              </div>
+            </div>
+          )}
 
-      {/* Subject + Inbox Tag */}
-      <div className="px-4 pt-1.5">
-        <h2
-          className={`font-normal tracking-[-0.01em] text-[#1F1F1F] ${
-            isPhone ? 'text-[20px] leading-[1.3]' : 'text-[23px] leading-snug'
+          {/* Apple Mail Sender Header */}
+          <div className={`border-b border-[#E5E5EA] ${isPhone ? 'px-4 py-3' : 'px-6 py-4'}`}>
+            <div className="flex items-center justify-between gap-2.5">
+              <div className="flex min-w-0 items-center gap-3">
+                <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-gradient-to-b from-[#A0A8B8] to-[#7C8496] text-[13px] font-semibold text-white">
+                  {senderInitials}
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <div className="truncate text-[14.5px] font-semibold text-[#000000]">
+                    {senderName}
+                  </div>
+                  <div className="mt-0.5 flex items-center gap-0.5 text-[12px] text-[#8E8E93]">
+                    <span>To: Me</span>
+                    <ChevronRight className="h-3 w-3 text-[#007AFF]" />
+                  </div>
+                </div>
+              </div>
+              <div className="shrink-0 text-right">
+                <div className="text-[11.5px] text-[#8E8E93]">9:41 AM</div>
+                {!isPhone && (
+                  <div className="mt-1 flex items-center justify-end gap-2 text-[#007AFF]">
+                    <Reply className="h-3.5 w-3.5" />
+                    <Forward className="h-3.5 w-3.5" />
+                  </div>
+                )}
+              </div>
+            </div>
+          </div>
+
+          {/* Apple Mail Bold SF Subject */}
+          <div className={isPhone ? 'px-4 pt-3.5' : 'px-6 pt-4'}>
+            <h2
+              className={`font-bold tracking-[-0.02em] text-[#000000] ${
+                isPhone ? 'text-[18.5px] leading-[1.28]' : 'text-[21px] leading-snug'
+              }`}
+            >
+              Check out my Custom Esignature!
+            </h2>
+            <p className="mt-2 text-[12.5px] leading-relaxed text-[#3A3A3C]">
+              Hi there, please find my updated official contact card below.
+            </p>
+          </div>
+
+          {/* Signature Preview */}
+          <div className={`flex-1 ${isPhone ? 'px-3.5 pb-6 pt-3.5' : 'px-6 pb-8 pt-5'}`}>
+            <SignaturePreview
+              config={config}
+              darkInbox={false}
+              replayKey={effectiveReplay}
+              compact={isPhone}
+              clientMode="apple"
+            />
+          </div>
+        </div>
+      );
+    }
+
+    // ------------------------------------------------------------
+    // 2. OUTLOOK (Microsoft Fluent Blue Header + Reading Pane Card)
+    // ------------------------------------------------------------
+    if (client === 'outlook') {
+      return (
+        <div
+          className={`flex flex-1 flex-col ${isPhone ? 'bg-white' : 'bg-[#FAF9F8]'} text-[#201F1E]`}
+          style={{
+            fontFamily: "'Segoe UI', -apple-system, BlinkMacSystemFont, Roboto, sans-serif",
+          }}
+          dir="ltr"
+        >
+          {/* Outlook Mobile Fluent Blue App Bar */}
+          {isPhone && (
+            <div className="flex items-center justify-between bg-[#0078D4] px-4 pb-3 pt-1.5 text-white">
+              <div className="flex items-center gap-3">
+                <ArrowLeft className="h-[19px] w-[19px] stroke-[2]" />
+                <span className="text-[15.5px] font-semibold tracking-tight">Inbox</span>
+              </div>
+              <div className="flex items-center gap-4">
+                <Archive className="h-[17px] w-[17px]" />
+                <Trash2 className="h-[17px] w-[17px]" />
+                <Flag className="h-[16px] w-[16px]" />
+                <MoreHorizontal className="h-[18px] w-[18px]" />
+              </div>
+            </div>
+          )}
+
+          {/* Outlook Subject Strip */}
+          <div
+            className={
+              isPhone
+                ? 'border-b border-[#EDEBE9] bg-[#F3F6FA] px-4 py-3'
+                : 'px-5 pt-4 pb-2'
+            }
+          >
+            <div className="flex items-center justify-between gap-2">
+              <h2
+                className={`font-semibold tracking-[-0.01em] text-[#201F1E] ${
+                  isPhone ? 'text-[17px] leading-[1.3]' : 'text-[19px] leading-snug'
+                }`}
+              >
+                Check out my Custom Esignature!
+              </h2>
+              <span className="shrink-0 rounded-full bg-[#0078D4]/12 px-2.5 py-[2px] text-[10.5px] font-semibold text-[#0078D4]">
+                Focused
+              </span>
+            </div>
+          </div>
+
+          {/* Outlook Message Card */}
+          <div
+            className={
+              isPhone
+                ? 'flex flex-1 flex-col bg-white'
+                : 'mx-5 mb-5 flex flex-1 flex-col rounded-xl border border-[#EDEBE9] bg-white shadow-[0_1px_4px_rgba(0,0,0,0.05)]'
+            }
+          >
+            {/* Outlook Sender Header */}
+            <div
+              className={`flex items-center justify-between gap-2 border-b border-[#F3F2F1] ${
+                isPhone ? 'px-4 py-3' : 'px-5 py-3.5'
+              }`}
+            >
+              <div className="flex min-w-0 items-center gap-2.5">
+                <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#0078D4] text-[12px] font-bold text-white">
+                  {senderInitials}
+                </div>
+                <div className="min-w-0 leading-tight">
+                  <div className="flex items-center gap-2">
+                    <span className="truncate text-[13.5px] font-semibold text-[#201F1E]">
+                      {senderName}
+                    </span>
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-[#605E5C]">
+                    To: You &nbsp;•&nbsp; Wed 5/6/2026 9:41 AM
+                  </div>
+                </div>
+              </div>
+
+              <div className="flex shrink-0 items-center gap-2 text-[#0078D4]">
+                <span className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-[#EFF6FC]">
+                  <Reply className="h-4 w-4" />
+                </span>
+                {!isPhone && (
+                  <>
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-[#EFF6FC]">
+                      <ReplyAll className="h-4 w-4" />
+                    </span>
+                    <span className="inline-flex h-7 w-7 items-center justify-center rounded-md hover:bg-[#EFF6FC]">
+                      <Forward className="h-4 w-4" />
+                    </span>
+                  </>
+                )}
+              </div>
+            </div>
+
+            {/* Signature Body */}
+            <div className={`flex-1 ${isPhone ? 'px-3.5 pb-6 pt-3.5' : 'px-5 pb-7 pt-5'}`}>
+              <SignaturePreview
+                config={config}
+                darkInbox={false}
+                replayKey={effectiveReplay}
+                compact={isPhone}
+                clientMode="outlook"
+              />
+            </div>
+          </div>
+        </div>
+      );
+    }
+
+    // ------------------------------------------------------------
+    // 3. GMAIL (Google Material 3 Inbox UI)
+    // ------------------------------------------------------------
+    return (
+      <div className="flex flex-1 flex-col bg-white text-[#1F1F1F]" dir="ltr">
+        {/* Gmail Action Toolbar */}
+        <div
+          className={`flex items-center justify-between text-[#444746] ${
+            isPhone
+              ? 'px-4 pb-2.5 pt-2'
+              : 'border-b border-[#ECEFF1] px-5 py-2.5'
           }`}
         >
-          Check out my Custom Esignature!
-          <span className="ms-2 inline-block align-middle rounded-[4px] bg-[#EDEDED] px-1.5 py-[2px] text-[10.5px] font-medium text-[#5F6368]">
-            {client === 'gmail' ? 'Inbox' : client === 'apple' ? 'Mail' : 'Focused'}
-          </span>
-        </h2>
+          <div className="flex items-center gap-4">
+            <ArrowLeft className="h-[18px] w-[18px] stroke-[1.9]" />
+            {!isPhone && (
+              <>
+                <Archive className="h-[17px] w-[17px] stroke-[1.8]" />
+                <Trash2 className="h-[17px] w-[17px] stroke-[1.8]" />
+                <Mail className="h-[17px] w-[17px] stroke-[1.8]" />
+                <Clock className="h-[17px] w-[17px] stroke-[1.8]" />
+              </>
+            )}
+          </div>
+          {isPhone ? (
+            <div className="flex items-center gap-4.5">
+              <Archive className="h-[18px] w-[18px] stroke-[1.8]" />
+              <Trash2 className="h-[18px] w-[18px] stroke-[1.8]" />
+              <Mail className="h-[18px] w-[18px] stroke-[1.8]" />
+              <MoreVertical className="h-[18px] w-[18px] stroke-[1.8]" />
+            </div>
+          ) : (
+            <div className="flex items-center gap-2 text-[11px] text-[#5F6368]">
+              <span>1 of 24</span>
+              <MoreVertical className="h-4 w-4" />
+            </div>
+          )}
+        </div>
 
-        {/* Sender Row */}
-        <div className="mt-4 flex items-center justify-between gap-2">
-          <div className="flex items-center gap-2.5">
-            <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#ECEFF1] text-[#9AA0A6]">
-              <User className="h-4.5 w-4.5 fill-current" />
-            </div>
-            <div className="leading-tight">
-              <div className="flex items-baseline gap-2">
-                <span className="text-[13.5px] font-semibold text-[#1F1F1F]">
-                  Custom Esignature
-                </span>
-                <span className="text-[11.5px] text-[#5F6368]">May 6</span>
-              </div>
-              <div className="mt-0.5 inline-flex items-center gap-0.5 text-[11.5px] text-[#5F6368]">
-                <span>to me</span>
-                <ChevronDown className="h-3 w-3" />
-              </div>
-            </div>
+        {/* Subject + Inbox Tag + Star */}
+        <div className={isPhone ? 'px-4 pt-1.5' : 'px-6 pt-4'}>
+          <div className="flex items-start justify-between gap-2">
+            <h2
+              className={`font-normal tracking-[-0.01em] text-[#1F1F1F] ${
+                isPhone ? 'text-[20px] leading-[1.3]' : 'text-[22px] leading-snug'
+              }`}
+            >
+              Check out my Custom Esignature!
+              <span className="ms-2 inline-block align-middle rounded-[4px] bg-[#EDEDED] px-1.5 py-[2px] text-[10.5px] font-medium text-[#5F6368]">
+                Inbox
+              </span>
+            </h2>
+            <Star className="mt-1 h-[18px] w-[18px] shrink-0 text-[#5F6368]" />
           </div>
 
-          <div className="flex items-center gap-3 text-[#5F6368]">
-            <Reply className="h-[18px] w-[18px]" />
-            <MoreVertical className="h-[18px] w-[18px]" />
+          {/* Sender Row */}
+          <div className="mt-4 flex items-center justify-between gap-2">
+            <div className="flex items-center gap-2.5">
+              <div className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-[#E8F0FE] text-[#1A73E8]">
+                <User className="h-4.5 w-4.5 fill-current" />
+              </div>
+              <div className="leading-tight">
+                <div className="flex items-baseline gap-2">
+                  <span className="text-[13.5px] font-semibold text-[#1F1F1F]">
+                    {senderName}
+                  </span>
+                  <span className="text-[11.5px] text-[#5F6368]">May 6</span>
+                </div>
+                <div className="mt-0.5 inline-flex items-center gap-0.5 text-[11.5px] text-[#5F6368]">
+                  <span>to me</span>
+                  <ChevronDown className="h-3 w-3" />
+                </div>
+              </div>
+            </div>
+
+            <div className="flex items-center gap-3 text-[#5F6368]">
+              <Reply className="h-[18px] w-[18px]" />
+              <MoreVertical className="h-[18px] w-[18px]" />
+            </div>
           </div>
         </div>
-      </div>
 
-      {/* Signature Preview Body */}
-      <div className={`flex-1 ${isPhone ? 'px-3.5 pb-6 pt-4' : 'px-5 pb-8 pt-6'}`}>
-        <SignaturePreview
-          config={config}
-          darkInbox={false}
-          replayKey={effectiveReplay}
-          compact={isPhone}
-        />
+        {/* Signature Preview Body */}
+        <div className={`flex-1 ${isPhone ? 'px-3.5 pb-6 pt-4' : 'px-6 pb-8 pt-5'}`}>
+          <SignaturePreview
+            config={config}
+            darkInbox={false}
+            replayKey={effectiveReplay}
+            compact={isPhone}
+            clientMode="gmail"
+          />
+        </div>
       </div>
-    </div>
-  );
+    );
+  };
+
+  /* ============================================================
+     DESKTOP WINDOW CHROME (GMAIL | APPLE MAIL | OUTLOOK)
+     ============================================================ */
+  const renderDesktopWindow = () => {
+    if (client === 'apple') {
+      return (
+        <div className="w-full max-w-[680px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(0,0,0,0.38)]">
+          {/* Native macOS Mail Unified Toolbar */}
+          <div className="flex items-center justify-between gap-3 border-b border-[#E5E5EA] bg-[#F4F5F7] px-4 py-2.5">
+            <div className="flex items-center gap-3">
+              <div className="flex items-center gap-1.5">
+                <span className="h-3 w-3 rounded-full bg-[#FF5F56]" />
+                <span className="h-3 w-3 rounded-full bg-[#FFBD2E]" />
+                <span className="h-3 w-3 rounded-full bg-[#27C93F]" />
+              </div>
+              <div className="ms-1 flex items-center gap-1">
+                {[Archive, Trash2, Reply, ReplyAll, Forward].map((Icon, i) => (
+                  <span
+                    key={i}
+                    className="inline-flex h-7 w-8 items-center justify-center rounded-md border border-slate-200/80 bg-white text-slate-600 shadow-2xs"
+                  >
+                    <Icon className="h-3.5 w-3.5" />
+                  </span>
+                ))}
+              </div>
+            </div>
+
+            <div className="flex items-center gap-1.5 rounded-lg border border-slate-200/90 bg-white px-2.5 py-1 text-[11px] text-slate-400">
+              <Search className="h-3 w-3" />
+              <span className="pe-6">Search</span>
+            </div>
+          </div>
+
+          {renderClientEmailScreen(false)}
+        </div>
+      );
+    }
+
+    if (client === 'outlook') {
+      return (
+        <div className="w-full max-w-[680px] overflow-hidden rounded-3xl border border-slate-200/90 bg-[#FAF9F8] shadow-[0_28px_70px_-18px_rgba(0,0,0,0.38)]">
+          {/* Microsoft 365 Outlook Top Blue Suite Bar */}
+          <div className="flex items-center justify-between gap-3 bg-[#0078D4] px-4 py-2.5 text-white">
+            <div className="flex items-center gap-2.5">
+              <Grid3X3 className="h-4 w-4 opacity-90" />
+              <span className="text-[13.5px] font-semibold tracking-tight">Outlook</span>
+            </div>
+            <div className="flex flex-1 max-w-[260px] items-center gap-2 rounded-md bg-white/90 px-2.5 py-1 text-[11.5px] text-[#605E5C]">
+              <Search className="h-3.5 w-3.5 text-[#0078D4]" />
+              <span>Search</span>
+            </div>
+            <div className="flex h-6 w-6 items-center justify-center rounded-full border border-white/40 bg-[#005A9E] text-[10px] font-bold">
+              {senderInitials}
+            </div>
+          </div>
+
+          {/* Outlook Fluent Command Ribbon */}
+          <div className="flex items-center gap-3 border-b border-[#E1DFDD] bg-[#F3F2F1] px-4 py-2 text-[11.5px] font-medium text-[#323130]">
+            <span className="inline-flex items-center gap-1.5 rounded-md bg-[#0078D4] px-2.5 py-1 text-white">
+              <PenSquare className="h-3.5 w-3.5" />
+              <span>New mail</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#605E5C]">
+              <Trash2 className="h-3.5 w-3.5" />
+              <span>Delete</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#605E5C]">
+              <Archive className="h-3.5 w-3.5" />
+              <span>Archive</span>
+            </span>
+            <span className="inline-flex items-center gap-1 text-[#605E5C]">
+              <Flag className="h-3.5 w-3.5" />
+              <span>Flag</span>
+            </span>
+          </div>
+
+          {renderClientEmailScreen(false)}
+        </div>
+      );
+    }
+
+    // Gmail Desktop Browser Window
+    return (
+      <div className="w-full max-w-[680px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(0,0,0,0.38)]">
+        {/* Browser Chrome */}
+        <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8F9FB] px-4 py-2.5">
+          <div className="flex items-center gap-1.5">
+            <span className="h-3 w-3 rounded-full bg-[#FF5F56]" />
+            <span className="h-3 w-3 rounded-full bg-[#FFBD2E]" />
+            <span className="h-3 w-3 rounded-full bg-[#27C93F]" />
+          </div>
+          <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-1 text-[11px] font-medium text-slate-500">
+            <GmailLogo />
+            <span>mail.google.com/mail/u/0/#inbox</span>
+          </div>
+          <div className="w-10" />
+        </div>
+
+        {/* Gmail Top Search Strip */}
+        <div className="flex items-center justify-between gap-3 border-b border-[#ECEFF1] bg-[#F6F8FC] px-5 py-2">
+          <div className="flex items-center gap-2">
+            <GmailLogo />
+            <span className="text-[14px] font-medium text-[#5F6368]">Gmail</span>
+          </div>
+          <div className="flex flex-1 max-w-[300px] items-center gap-2 rounded-full bg-[#EAF1FB] px-3.5 py-1.5 text-[11.5px] text-[#5F6368]">
+            <Search className="h-3.5 w-3.5" />
+            <span>Search mail</span>
+          </div>
+          <div className="flex h-7 w-7 items-center justify-center rounded-full bg-[#1A73E8] text-[10px] font-bold text-white">
+            {senderInitials}
+          </div>
+        </div>
+
+        {renderClientEmailScreen(false)}
+      </div>
+    );
+  };
+
+  // Phone iOS Status bar color adapts to active client (Outlook = Fluent Blue, Apple Mail = Light Gray, Gmail = White)
+  const phoneStatusBarClass =
+    client === 'outlook'
+      ? 'bg-[#0078D4] text-white'
+      : client === 'apple'
+      ? 'bg-[#F9F9FB] text-[#09090B]'
+      : 'bg-white text-[#09090B]';
 
   return (
     <div className="flex w-full flex-col items-center">
@@ -382,8 +759,10 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
 
               {/* OLED Display Screen — 3/4 Cropped Height */}
               <div className="relative flex min-h-[530px] flex-col overflow-hidden rounded-t-[44px] bg-white pb-10">
-                {/* iOS Status Bar + True Dynamic Island */}
-                <div className="flex items-center justify-between bg-white px-7 pb-2.5 pt-3.5 text-[#09090B]">
+                {/* iOS Status Bar + True Dynamic Island (adapts color to Gmail / Apple Mail / Outlook) */}
+                <div
+                  className={`flex items-center justify-between px-7 pb-2.5 pt-3.5 transition-colors duration-200 ${phoneStatusBarClass}`}
+                >
                   <span className="w-[56px] text-[14.5px] font-semibold tracking-[-0.02em]">
                     9:41
                   </span>
@@ -397,43 +776,22 @@ export const DeviceEmailPreview: React.FC<DeviceEmailPreviewProps> = ({
                     </span>
                   </div>
 
-                  <div className="flex w-[64px] items-center justify-end gap-1.5 text-[#09090B]">
+                  <div className="flex w-[64px] items-center justify-end gap-1.5">
                     <SignalIcon />
                     <WifiIcon />
                     <BatteryIcon />
                   </div>
                 </div>
 
-                {/* Live Email Screen */}
-                {emailContent(true)}
+                {/* Live Client-Specific Email Screen */}
+                {renderClientEmailScreen(true)}
               </div>
             </div>
           </div>
         </div>
       ) : (
-        /* ==================== CLEAN DESKTOP EMAIL WINDOW ==================== */
-        <div className="w-full max-w-[680px] overflow-hidden rounded-3xl border border-slate-200/90 bg-white shadow-[0_28px_70px_-18px_rgba(0,0,0,0.38)]">
-          <div className="flex items-center justify-between border-b border-slate-100 bg-[#F8F9FB] px-4 py-3">
-            <div className="flex items-center gap-2">
-              <span className="h-3 w-3 rounded-full bg-[#FF5F56]" />
-              <span className="h-3 w-3 rounded-full bg-[#FFBD2E]" />
-              <span className="h-3 w-3 rounded-full bg-[#27C93F]" />
-            </div>
-            <div className="flex items-center gap-2 rounded-lg border border-slate-200/80 bg-white px-3 py-1 text-[11px] font-medium text-slate-500">
-              {clientMeta[client].icon}
-              <span>
-                {client === 'gmail'
-                  ? 'mail.google.com/mail/u/0/#inbox'
-                  : client === 'apple'
-                  ? 'Apple Mail — Inbox'
-                  : 'outlook.office.com/mail/inbox'}
-              </span>
-            </div>
-            <div className="w-12" />
-          </div>
-
-          <div className="px-3 py-2">{emailContent(false)}</div>
-        </div>
+        /* ==================== CLIENT-SPECIFIC DESKTOP EMAIL WINDOW ==================== */
+        renderDesktopWindow()
       )}
     </div>
   );

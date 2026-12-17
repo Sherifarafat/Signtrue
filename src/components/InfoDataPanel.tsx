@@ -21,6 +21,7 @@ import {
   Share2,
   Camera,
   Type,
+  Crop,
 } from 'lucide-react';
 import type {
   AvatarShape,
@@ -31,6 +32,7 @@ import type {
 } from '../types/signature';
 import { ACCENT_SWATCHES } from '../data/presets';
 import { VerifiedBadgeIcon } from './VerifiedBadgeIcon';
+import { ImageCropModal } from './ImageCropModal';
 
 interface InfoDataPanelProps {
   config: SignatureConfig;
@@ -136,6 +138,7 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
   const [activeTab, setActiveTab] = useState<'personal' | 'social' | 'custom'>('personal');
   const customLinks = config.customLinks ?? [];
   const [dragField, setDragField] = useState<'avatarUrl' | 'logoUrl' | null>(null);
+  const [cropSourceUrl, setCropSourceUrl] = useState<string | null>(null);
 
   const updateField = <K extends keyof SignatureConfig>(key: K, value: SignatureConfig[K]) => {
     setConfig((prev) => ({ ...prev, [key]: value }));
@@ -147,10 +150,15 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
     reader.onload = () => {
       if (typeof reader.result === 'string') {
         const dataUrl = reader.result;
+        if (field === 'avatarUrl') {
+          // Open interactive Crop Editor popup for Profile Photo
+          setCropSourceUrl(dataUrl);
+          return;
+        }
         setConfig((prev) => ({
           ...prev,
-          [field]: dataUrl,
-          ...(field === 'avatarUrl' ? { showAvatar: true } : { showLogo: true }),
+          logoUrl: dataUrl,
+          showLogo: true,
         }));
       }
     };
@@ -412,14 +420,29 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                       <img
                         src={config.avatarUrl}
                         alt={config.fullName || 'Avatar'}
+                        referrerPolicy="no-referrer"
+                        crossOrigin="anonymous"
                         className="h-full w-full object-cover"
                       />
                     </div>
 
                     {/* Clean Action Pill Bar */}
                     <div className="mt-2.5 flex items-center gap-1.5">
+                      <button
+                        type="button"
+                        onClick={() => setCropSourceUrl(config.avatarUrl)}
+                        className={`inline-flex items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
+                          isDark
+                            ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:border-[#0000FF]/50 hover:bg-[#0000FF]/15'
+                            : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-[#0000FF]/40 hover:bg-[#0000FF]/5'
+                        }`}
+                        title={isAr ? 'قص وضبط الصورة' : 'Crop & adjust photo'}
+                      >
+                        <Crop className="h-3 w-3 text-[#0000FF]" />
+                        <span>{isAr ? 'قص' : 'Crop'}</span>
+                      </button>
                       <label
-                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2.5 py-1 text-[11px] font-semibold transition ${
+                        className={`inline-flex cursor-pointer items-center gap-1 rounded-lg border px-2 py-1 text-[11px] font-semibold transition ${
                           isDark
                             ? 'border-white/10 bg-white/[0.06] text-zinc-100 hover:bg-white/[0.12]'
                             : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
@@ -445,7 +468,6 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
                         title={isAr ? 'حذف الصورة' : 'Remove photo'}
                       >
                         <Trash2 className="h-3 w-3" />
-                        <span>{isAr ? 'حذف' : 'Remove'}</span>
                       </button>
                     </div>
                   </>
@@ -1277,6 +1299,26 @@ export const InfoDataPanel: React.FC<InfoDataPanelProps> = ({
           </div>
         </div>
       </section>
+      )}
+
+      {/* Interactive Profile Photo Crop Editor Popup */}
+      {cropSourceUrl && (
+        <ImageCropModal
+          imageSrc={cropSourceUrl}
+          initialShape={config.avatarShape}
+          isDark={isDark}
+          isAr={isAr}
+          onCancel={() => setCropSourceUrl(null)}
+          onApply={(croppedDataUrl, nextShape) => {
+            setConfig((prev) => ({
+              ...prev,
+              avatarUrl: croppedDataUrl,
+              avatarShape: nextShape,
+              showAvatar: true,
+            }));
+            setCropSourceUrl(null);
+          }}
+        />
       )}
     </div>
   );

@@ -12,6 +12,11 @@ const TABLE_NAME = 'company_users';
 const VALID_TEMPLATE_IDS: TemplateId[] = [
   'showcase',
   'minimal-verified',
+  'editorial-mono',
+  'fintech-pill',
+  'sovereign-ministry',
+  'editorial-studio',
+  'swiss-grotesk',
   'executive',
   'creative-card',
   'minimal-editorial',

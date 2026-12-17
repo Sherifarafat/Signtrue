@@ -85,8 +85,15 @@ export default function App() {
           return parsed.map((item) => ({
             ...DEFAULT_SIGNATURE,
             ...item,
+            website: '',
+            department: '',
+            location: '',
             template:
-              item.template === 'editorial-mono' || item.template === 'fintech-pill'
+              item.template === 'editorial-mono' ||
+              item.template === 'fintech-pill' ||
+              item.template === 'sovereign-ministry' ||
+              item.template === 'editorial-studio' ||
+              item.template === 'swiss-grotesk'
                 ? (item.template as TemplateId)
                 : ('minimal-verified' as TemplateId),
             showVerifiedBadge:

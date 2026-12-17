@@ -1,5 +1,9 @@
 import type { SignatureConfig } from '../types/signature';
 import {
+  generateAnimatedSocialCircleGif,
+  generateEditorialEmailPillGif,
+  generateEditorialMonoRightGif,
+  generateFooterAnimatedGif,
   generateSignatureAnimatedGif,
   getTemplateCardStyle,
   renderHandwrittenSignaturePng,
@@ -55,11 +59,27 @@ async function uploadBlobToSupabase(
   }
 
   const endpoint = `${SUPABASE_URL}/storage/v1/object/${STORAGE_BUCKET}/${objectPath}`;
-  const res = await fetch(endpoint, {
+  let res = await fetch(endpoint, {
     method: 'POST',
     headers,
     body: blob,
   });
+
+  // If authenticated JWT was rejected (e.g. expired token or publishable-key project),
+  // retry cleanly with apikey-only against the public signatures bucket.
+  if (!res.ok && headers.Authorization && (res.status === 400 || res.status === 401 || res.status === 403)) {
+    const fallbackHeaders: Record<string, string> = {
+      apikey: SUPABASE_ANON_KEY,
+      'Content-Type': contentType,
+      'x-upsert': 'true',
+      'Cache-Control': '3600',
+    };
+    res = await fetch(endpoint, {
+      method: 'POST',
+      headers: fallbackHeaders,
+      body: blob,
+    });
+  }
 
   if (!res.ok) {
     const errText = await res.text().catch(() => res.statusText);
@@ -99,10 +119,19 @@ export interface HostedEmailSignatureResult {
 export async function buildEmailReadyAnimatedSignature(
   config: SignatureConfig
 ): Promise<HostedEmailSignatureResult> {
-  const cardStyle = getTemplateCardStyle(config.template);
+  const baseCardStyle = getTemplateCardStyle(config.template);
+  const cardStyle =
+    config.template === 'swiss-grotesk'
+      ? {
+          ...baseCardStyle,
+          bg: config.cardBgColor || baseCardStyle.bg,
+          border: config.cardBgColor ? `${config.cardTextColor || '#1C1C1C'}24` : baseCardStyle.border,
+        }
+      : baseCardStyle;
+  const holdMs = config.animationHoldMs ?? 5000;
   const { blob: gifBlob, width, height } = await generateSignatureAnimatedGif(config, {
     playOnce: false,
-    holdMs: 5000,
+    holdMs,
     borderlessCard: true,
   });
 
@@ -123,7 +152,23 @@ export async function buildEmailReadyAnimatedSignature(
     // Fallback local preview HTML (for downloading standalone .html or previewing before Supabase key is added)
     const fallbackGifDataUrl = await blobToDataUrl(gifBlob);
     const localSocials = await Promise.all(
-      enabledSocials.map(async (soc) => {
+      enabledSocials.map(async (soc, idx) => {
+        if (config.template === 'editorial-mono') {
+          const gifBlobSoc = await generateAnimatedSocialCircleGif({
+            id: soc.id,
+            mode: socialMode,
+            customColor: socialColor,
+            accentColor: config.accentColor,
+            index: idx,
+            config,
+            holdMs,
+          });
+          return {
+            label: soc.label,
+            url: normalizeUrl(soc.url),
+            iconUrl: await blobToDataUrl(gifBlobSoc),
+          };
+        }
         const pngBlob = await renderIconBadgePng({
           id: soc.id,
           mode: socialMode,
@@ -163,6 +208,22 @@ export async function buildEmailReadyAnimatedSignature(
             )
           )
         : undefined;
+    const localEditorialRightGif =
+      config.template === 'editorial-mono'
+        ? await generateEditorialMonoRightGif(config, { holdMs }).then(async (res) => ({
+            url: await blobToDataUrl(res.blob),
+            width: res.width,
+            height: res.height,
+          }))
+        : undefined;
+    const localEditorialEmailPillGif =
+      config.template === 'editorial-mono' && config.email?.trim()
+        ? await generateEditorialEmailPillGif(config, { holdMs }).then(async (res) => ({
+            url: await blobToDataUrl(res.blob),
+            width: res.width,
+            height: res.height,
+          }))
+        : undefined;
     const localMintIcons =
       config.template === 'fintech-pill'
         ? {
@@ -171,6 +232,20 @@ export async function buildEmailReadyAnimatedSignature(
             globe: config.website ? await blobToDataUrl(await renderMintContactIconPng('globe')) : undefined,
           }
         : undefined;
+    const footerTargetW = config.template === 'editorial-mono' ? 560 : width;
+    const hasAnimatedFooter = Boolean(
+      config.showFooter &&
+        (config.footerText || '').trim().length > 0 &&
+        (config.footerAnimation || 'shimmer') !== 'none'
+    );
+    const localFooterGif = hasAnimatedFooter
+      ? await generateFooterAnimatedGif(config, footerTargetW).then(async (res) => ({
+          url: await blobToDataUrl(res.blob),
+          width: res.width,
+          height: res.height,
+        }))
+      : undefined;
+
     const html = buildHostedTableHtml({
       config,
       gifUrl: fallbackGifDataUrl,
@@ -182,7 +257,10 @@ export async function buildEmailReadyAnimatedSignature(
         customMode === 'black' ? '#111827' : customMode === 'custom' ? customColor : config.accentColor,
       customMode,
       handwrittenSignUrl: localHandwrittenUrl,
+      editorialRightGif: localEditorialRightGif,
+      editorialEmailPillGif: localEditorialEmailPillGif,
       mintContactIcons: localMintIcons,
+      footerGif: localFooterGif,
     });
     return {
       html,
@@ -199,13 +277,49 @@ export async function buildEmailReadyAnimatedSignature(
     'image/gif'
   );
 
-  // 2. Render & upload crisp PNG badges matching the template's exact icon design
+  // 2. Render & upload social badges (synchronized 50fps GIF circles for editorial-mono, crisp PNGs for others)
   const hostedSocials = await Promise.all(
-    enabledSocials.map(async (soc) => {
+    enabledSocials.map(async (soc, idx) => {
+      if (config.template === 'editorial-mono') {
+        const gifBlobSoc = await generateAnimatedSocialCircleGif({
+          id: soc.id,
+          mode: socialMode,
+          customColor: socialColor,
+          accentColor: config.accentColor,
+          index: idx,
+          config,
+          holdMs,
+        });
+        const iconUrl = await uploadBlobToSupabase(
+          gifBlobSoc,
+          `exports/${runId}/social-${soc.id}.gif`,
+          'image/gif'
+        ).catch(() => '');
+        return {
+          label: soc.label,
+          url: normalizeUrl(soc.url),
+          iconUrl,
+        };
+      }
+      const isSovereignDefault =
+        config.template === 'sovereign-ministry' && socialMode === 'brand';
+      const isEditorialStudioDefault =
+        config.template === 'editorial-studio' && socialMode === 'brand';
+      const isSwissDefault =
+        config.template === 'swiss-grotesk' && socialMode === 'brand';
       const pngBlob = await renderIconBadgePng({
         id: soc.id,
-        mode: socialMode,
-        customColor: socialColor,
+        mode:
+          isSovereignDefault || isEditorialStudioDefault || isSwissDefault
+            ? 'custom'
+            : socialMode,
+        customColor: isSovereignDefault
+          ? '#0B2E29'
+          : isEditorialStudioDefault
+          ? '#111317'
+          : isSwissDefault
+          ? config.cardTextColor || '#1C1C1C'
+          : socialColor,
         accentColor: config.accentColor,
         variant: cardStyle.iconVariant,
       });
@@ -246,16 +360,51 @@ export async function buildEmailReadyAnimatedSignature(
     })
   );
 
-  // 4. For Monochrome Editorial, upload crisp transparent PNG of the handwritten first-name signature
+  // 4. For Monochrome Editorial, upload synchronized 50fps Animated Right-Column GIF + Animated Email Pill GIF
   let hostedHandwrittenUrl: string | undefined;
+  let hostedEditorialRightGif: { url: string; width: number; height: number } | undefined;
+  let hostedEditorialEmailPillGif: { url: string; width: number; height: number } | undefined;
   if (config.template === 'editorial-mono') {
     const first = (config.fullName || 'Signature').trim().split(/\s+/)[0] || 'Signature';
-    const signBlob = await renderHandwrittenSignaturePng(first);
-    hostedHandwrittenUrl = await uploadBlobToSupabase(
-      signBlob,
-      `exports/${runId}/handwritten-sign.png`,
-      'image/png'
-    ).catch(() => undefined);
+    const [signBlob, rightRendered, emailPillRendered] = await Promise.all([
+      renderHandwrittenSignaturePng(first),
+      generateEditorialMonoRightGif(config, { holdMs }),
+      config.email?.trim()
+        ? generateEditorialEmailPillGif(config, { holdMs })
+        : Promise.resolve(undefined),
+    ]);
+    const [signUrl, rightUrl, emailPillUrl] = await Promise.all([
+      uploadBlobToSupabase(signBlob, `exports/${runId}/handwritten-sign.png`, 'image/png').catch(
+        () => undefined
+      ),
+      uploadBlobToSupabase(
+        rightRendered.blob,
+        `exports/${runId}/editorial-right.gif`,
+        'image/gif'
+      ).catch(() => undefined),
+      emailPillRendered
+        ? uploadBlobToSupabase(
+            emailPillRendered.blob,
+            `exports/${runId}/editorial-email-pill.gif`,
+            'image/gif'
+          ).catch(() => undefined)
+        : Promise.resolve(undefined),
+    ]);
+    hostedHandwrittenUrl = signUrl;
+    if (rightUrl) {
+      hostedEditorialRightGif = {
+        url: rightUrl,
+        width: rightRendered.width,
+        height: rightRendered.height,
+      };
+    }
+    if (emailPillUrl && emailPillRendered) {
+      hostedEditorialEmailPillGif = {
+        url: emailPillUrl,
+        width: emailPillRendered.width,
+        height: emailPillRendered.height,
+      };
+    }
   }
 
   // 5. For Fintech Pill, upload crisp mint-green circular contact icons (mail / phone / globe)
@@ -281,6 +430,29 @@ export async function buildEmailReadyAnimatedSignature(
     hostedMintIcons = { mail: mailUrl, phone: phoneUrl, globe: globeUrl };
   }
 
+  // 6. Generate & upload animated Footer GIF when Footer is enabled with an animation
+  let hostedFooterGif: { url: string; width: number; height: number } | undefined;
+  if (
+    config.showFooter &&
+    (config.footerText || '').trim().length > 0 &&
+    (config.footerAnimation || 'shimmer') !== 'none'
+  ) {
+    const footerTargetW = config.template === 'editorial-mono' ? 560 : width;
+    const footerRendered = await generateFooterAnimatedGif(config, footerTargetW);
+    const uploadedFooterUrl = await uploadBlobToSupabase(
+      footerRendered.blob,
+      `exports/${runId}/footer.gif`,
+      'image/gif'
+    ).catch(() => undefined);
+    if (uploadedFooterUrl) {
+      hostedFooterGif = {
+        url: uploadedFooterUrl,
+        width: footerRendered.width,
+        height: footerRendered.height,
+      };
+    }
+  }
+
   const html = buildHostedTableHtml({
     config,
     gifUrl: hostedGifUrl,
@@ -292,7 +464,10 @@ export async function buildEmailReadyAnimatedSignature(
       customMode === 'black' ? '#111827' : customMode === 'custom' ? customColor : config.accentColor,
     customMode,
     handwrittenSignUrl: hostedHandwrittenUrl,
+    editorialRightGif: hostedEditorialRightGif,
+    editorialEmailPillGif: hostedEditorialEmailPillGif,
     mintContactIcons: hostedMintIcons,
+    footerGif: hostedFooterGif,
   });
 
   return {
@@ -332,7 +507,10 @@ function buildHostedTableHtml(params: {
   customAccent: string;
   customMode: string;
   handwrittenSignUrl?: string;
+  editorialRightGif?: { url: string; width: number; height: number };
+  editorialEmailPillGif?: { url: string; width: number; height: number };
   mintContactIcons?: { mail?: string; phone?: string; globe?: string };
+  footerGif?: { url: string; width: number; height: number };
 }): string {
   const {
     config,
@@ -344,10 +522,77 @@ function buildHostedTableHtml(params: {
     customAccent,
     customMode,
     handwrittenSignUrl,
+    editorialRightGif,
+    editorialEmailPillGif,
     mintContactIcons,
+    footerGif,
   } = params;
   const primaryHref = config.website ? normalizeUrl(config.website) : `mailto:${config.email}`;
-  const cardStyle = getTemplateCardStyle(config.template);
+  const baseCardStyle = getTemplateCardStyle(config.template);
+  const cardStyle =
+    config.template === 'swiss-grotesk'
+      ? {
+          ...baseCardStyle,
+          bg: config.cardBgColor || baseCardStyle.bg,
+          border: config.cardBgColor ? `${config.cardTextColor || '#1C1C1C'}24` : baseCardStyle.border,
+        }
+      : baseCardStyle;
+
+  const customFooterRow = (() => {
+    const fText = (config.footerText || '').trim();
+    if (!config.showFooter || !fText) return '';
+    const fBg = config.footerBgColor || '#0F172A';
+    const fColor = config.footerTextColor || '#FFFFFF';
+    const fHref = (config.footerUrl || '').trim();
+    const isLightBg = fBg.toLowerCase() === '#ffffff' || fBg.toLowerCase() === '#fff';
+
+    if (footerGif?.url) {
+      const imgTag = `<img src="${footerGif.url}" width="${footerGif.width}" height="${footerGif.height}" alt="${escapeHtml(fText)}" style="display:block;width:100%;max-width:${footerGif.width}px;height:auto;border:0;border-radius:10px;" />`;
+      return `<tr>
+        <td style="padding:10px 0 0 0;line-height:0;">
+          ${
+            fHref
+              ? `<a href="${escapeHtml(normalizeUrl(fHref))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;">${imgTag}</a>`
+              : imgTag
+          }
+        </td>
+      </tr>`;
+    }
+
+    const barInner = `<div style="padding:10px 14px;border-radius:10px;background:${escapeHtml(fBg)};color:${escapeHtml(fColor)};border:${isLightBg ? '1px solid #E2E8F0' : '1px solid rgba(15,23,42,0.08)'};font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;font-weight:600;line-height:1.4;text-align:center;">${escapeHtml(fText)}</div>`;
+    return `<tr>
+      <td style="padding:10px 0 0 0;">
+        ${
+          fHref
+            ? `<a href="${escapeHtml(normalizeUrl(fHref))}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;">${barInner}</a>`
+            : barInner
+        }
+      </td>
+    </tr>`;
+  })();
+
+  const tryNowHref =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}#signup`
+      : 'https://customesignature.com/#signup';
+
+  const poweredByRow =
+    config.showPoweredBy !== false
+      ? `<tr>
+          <td style="padding:10px 0 0 0;">
+            <table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#F8FAFC" style="border-collapse:separate;border-spacing:0;width:100%;background:#F8FAFC;border:1px solid #E5E7EB;border-radius:10px;">
+              <tr>
+                <td valign="middle" style="padding:7px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:11px;color:#64748B;">
+                  <span style="display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:9999px;background:#0000FF;color:#FFFFFF;font-size:10px;font-weight:700;vertical-align:middle;margin-right:6px;">✦</span><span style="vertical-align:middle;">Powered by <strong style="color:#0F172A;font-weight:800;">CustomEsign</strong></span>
+                </td>
+                <td valign="middle" align="right" style="padding:6px 10px;">
+                  <a href="${escapeHtml(tryNowHref)}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:5px 11px;border-radius:9999px;background:#0000FF;color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:10.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Try Now &rarr;</a>
+                </td>
+              </tr>
+            </table>
+          </td>
+        </tr>`
+      : '';
 
   // Dedicated pixel-exact 3-column HTML + Animated GIF card for Monochrome Editorial
   if (config.template === 'editorial-mono') {
@@ -383,7 +628,9 @@ function buildHostedTableHtml(params: {
       .join('');
 
     const emailPillHtml = config.email
-      ? `<a href="mailto:${escapeHtml(config.email)}" style="display:inline-block;vertical-align:middle;padding:3px 10px;border-radius:9999px;border:1px solid #9CA3AF;color:#374151;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:10px;font-weight:500;text-decoration:none;line-height:14px;">&#9993;&nbsp;${escapeHtml(config.email)}</a>`
+      ? editorialEmailPillGif?.url
+        ? `<a href="mailto:${escapeHtml(config.email)}" style="display:inline-block;vertical-align:middle;text-decoration:none;line-height:0;"><img src="${editorialEmailPillGif.url}" width="${editorialEmailPillGif.width}" height="${editorialEmailPillGif.height}" alt="${escapeHtml(config.email)}" style="display:block;width:${editorialEmailPillGif.width}px;height:${editorialEmailPillGif.height}px;border:0;border-radius:9999px;" /></a>`
+        : `<a href="mailto:${escapeHtml(config.email)}" style="display:inline-block;vertical-align:middle;padding:3px 10px;border-radius:9999px;border:1px solid #9CA3AF;color:#374151;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:10px;font-weight:500;text-decoration:none;line-height:14px;">&#9993;&nbsp;${escapeHtml(config.email)}</a>`
       : '';
 
     const monoCustomLinksHtml =
@@ -445,29 +692,39 @@ function buildHostedTableHtml(params: {
             <div style="line-height:24px;">
               ${socialCirclesHtml}${emailPillHtml}
             </div>
-            ${
-              monoInfoHtml
-                ? `<div style="margin-top:9px;font-size:10px;line-height:1.5;color:#6B7280;">${monoInfoHtml}</div>`
-                : ''
-            }
             ${monoCustomLinksHtml}
-            <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border-collapse:collapse;">
-              <tr>
-                <td valign="bottom" align="left">
-                  <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>${barcodeCells}</tr></table>
-                </td>
-                <td valign="bottom" align="right">
-                  ${handwrittenHtml}
-                </td>
-              </tr>
-            </table>
+            ${
+              editorialRightGif?.url
+                ? `<div style="margin-top:8px;line-height:0;">
+                    <a href="${escapeHtml(config.phone?.trim() ? `tel:${config.phone.replace(/\s+/g, '')}` : primaryHref)}" target="_blank" rel="noopener noreferrer" style="display:block;text-decoration:none;">
+                      <img src="${editorialRightGif.url}" width="${editorialRightGif.width}" height="${editorialRightGif.height}" alt="${escapeHtml(config.jobTitle || config.fullName)}" style="display:block;width:${editorialRightGif.width}px;max-width:100%;height:auto;border:0;" />
+                    </a>
+                  </div>`
+                : `${
+                    monoInfoHtml
+                      ? `<div style="margin-top:9px;font-size:10px;line-height:1.5;color:#6B7280;">${monoInfoHtml}</div>`
+                      : ''
+                  }
+                  <table cellpadding="0" cellspacing="0" border="0" width="100%" style="margin-top:12px;border-collapse:collapse;">
+                    <tr>
+                      <td valign="bottom" align="left">
+                        <table cellpadding="0" cellspacing="0" border="0" style="border-collapse:collapse;"><tr>${barcodeCells}</tr></table>
+                      </td>
+                      <td valign="bottom" align="right">
+                        ${handwrittenHtml}
+                      </td>
+                    </tr>
+                  </table>`
+            }
           </td>
         </tr>
       </table>
     </td>
   </tr>
   ${bannerRowMono}
+  ${customFooterRow}
   ${disclaimerRowMono}
+  ${poweredByRow}
 </table>`;
   }
 
@@ -485,7 +742,10 @@ function buildHostedTableHtml(params: {
   const templateShowsCta =
     config.template !== 'minimal-verified' &&
     config.template !== 'showcase' &&
-    config.template !== 'fintech-pill';
+    config.template !== 'fintech-pill' &&
+    config.template !== 'sovereign-ministry' &&
+    config.template !== 'editorial-studio' &&
+    config.template !== 'swiss-grotesk';
   const hasCta = Boolean(templateShowsCta && config.showCta && config.ctaText.trim());
   const hasSocials = socialIcons.length > 0;
   const hasCustomLinks = customLinks.length > 0;
@@ -506,13 +766,6 @@ function buildHostedTableHtml(params: {
                   ? `<img src="${mintContactIcons.phone}" width="22" height="22" alt="" style="display:inline-block;width:22px;height:22px;vertical-align:middle;margin-right:7px;border:0;border-radius:9999px;" />`
                   : ''
               }<span style="vertical-align:middle;">${escapeHtml(config.phone)}</span></a>`
-            : '',
-          config.website
-            ? `<a href="${escapeHtml(normalizeUrl(config.website))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-right:16px;margin-bottom:6px;color:#111827;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:12px;font-weight:500;text-decoration:none;vertical-align:middle;">${
-                mintContactIcons?.globe
-                  ? `<img src="${mintContactIcons.globe}" width="22" height="22" alt="" style="display:inline-block;width:22px;height:22px;vertical-align:middle;margin-right:7px;border:0;border-radius:9999px;" />`
-                  : ''
-              }<span style="vertical-align:middle;">${escapeHtml(config.website)}</span></a>`
             : '',
         ].filter(Boolean)
       : [];
@@ -559,27 +812,37 @@ function buildHostedTableHtml(params: {
     : '';
 
   // Footer row INSIDE the exact same card rectangle, aligned under the text column
-  const insideFooterRow = hasInsideFooter
-    ? `<tr>
-        <td style="padding:2px 18px 15px ${padLeft}px;background:${cardStyle.bg};">
-          ${fintechContactBlock}
-          ${socialBlock}
-          ${customLinksBlock}
-          ${ctaBlock}
-        </td>
-      </tr>`
-    : `<tr>
-        <td style="height:10px;font-size:0;line-height:0;background:${cardStyle.bg};">&nbsp;</td>
-      </tr>`;
-
-  const showcaseBottomStrip =
-    config.template === 'showcase'
+  const insideFooterRow =
+    config.template === 'sovereign-ministry'
+      ? hasInsideFooter
+        ? `<tr>
+            <td style="padding:0;background:${cardStyle.bg};">
+              <table cellpadding="0" cellspacing="0" border="0" width="100%" style="border-collapse:collapse;width:100%;">
+                <tr>
+                  <td width="140" bgcolor="#041311" style="width:140px;background:#041311;border-right:1.5px solid #C8A24E;font-size:0;line-height:0;">&nbsp;</td>
+                  <td style="padding:2px 18px 14px 16px;background:${cardStyle.bg};">
+                    ${socialBlock}
+                    ${customLinksBlock}
+                  </td>
+                </tr>
+              </table>
+            </td>
+          </tr>`
+        : ''
+      : hasInsideFooter
       ? `<tr>
-          <td align="center" style="padding:9px 12px;background:#F7F8FA;border-top:1px solid #E5E7EB;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:11px;font-weight:600;color:#6B7280;">
-            Sent with Custom Esignature ✓
+          <td style="padding:2px 18px 15px ${padLeft}px;background:${cardStyle.bg};">
+            ${fintechContactBlock}
+            ${socialBlock}
+            ${customLinksBlock}
+            ${ctaBlock}
           </td>
         </tr>`
-      : '';
+      : `<tr>
+          <td style="height:10px;font-size:0;line-height:0;background:${cardStyle.bg};">&nbsp;</td>
+        </tr>`;
+
+  const showcaseBottomStrip = '';
 
   const bannerRow =
     config.showBanner && config.bannerText.trim()
@@ -623,7 +886,9 @@ function buildHostedTableHtml(params: {
     </td>
   </tr>
   ${bannerRow}
+  ${customFooterRow}
   ${disclaimerRow}
+  ${poweredByRow}
 </table>`;
 }
 

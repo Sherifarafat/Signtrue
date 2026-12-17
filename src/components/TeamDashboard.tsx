@@ -25,12 +25,19 @@ import {
   Lock,
   Building2,
   User,
+  PanelBottom,
+  Palette,
+  Type,
+  Wand2,
+  Link2,
 } from 'lucide-react';
 import type {
   AuthUser,
+  FooterAnimation,
   Language,
   MemberTemplatePolicy,
   SignatureConfig,
+  TemplateAnimation,
   TemplateId,
   ThemeMode,
 } from '../types/signature';
@@ -79,6 +86,138 @@ type DashSection = 'layout' | 'info-data' | 'users' | 'settings';
 const REAL_USER_AVATAR =
   'https://images.unsplash.com/photo-1507003211169-0a1dd7228f2d?auto=format&fit=crop&w=200&h=200&q=85';
 
+const FOOTER_BG_SWATCHES = [
+  '#0F172A',
+  '#0000FF',
+  '#111827',
+  '#059669',
+  '#E11D48',
+  '#EA580C',
+  '#F1F5F9',
+  '#FFFFFF',
+];
+
+const FOOTER_TEXT_SWATCHES = [
+  '#FFFFFF',
+  '#0F172A',
+  '#FDE047',
+  '#38BDF8',
+  '#A7F3D0',
+  '#0000FF',
+];
+
+const FOOTER_ANIMATION_OPTIONS: {
+  id: FooterAnimation;
+  labelEn: string;
+  labelAr: string;
+  descEn: string;
+  descAr: string;
+}[] = [
+  {
+    id: 'none',
+    labelEn: 'Static',
+    labelAr: 'ثابت',
+    descEn: 'Clean crisp bar',
+    descAr: 'بدون حركة',
+  },
+  {
+    id: 'slide',
+    labelEn: 'Slide Up',
+    labelAr: 'دخول ناعم',
+    descEn: 'Smooth rise in',
+    descAr: 'صعود سلس',
+  },
+  {
+    id: 'shimmer',
+    labelEn: 'Shimmer',
+    labelAr: 'لمعة ضوئية',
+    descEn: 'Glossy light sweep',
+    descAr: 'إضاءة متحركة',
+  },
+  {
+    id: 'marquee',
+    labelEn: 'Marquee',
+    labelAr: 'شريط متحرك',
+    descEn: 'Scrolling ticker',
+    descAr: 'نص يجري باستمرار',
+  },
+  {
+    id: 'pulse',
+    labelEn: 'Pulse Glow',
+    labelAr: 'نبض خفيف',
+    descEn: 'Soft breathing glow',
+    descAr: 'نبض ناعم',
+  },
+  {
+    id: 'typewriter',
+    labelEn: 'Reveal',
+    labelAr: 'ظهور تدريجي',
+    descEn: 'Left-to-right reveal',
+    descAr: 'كشف تدريجي للنص',
+  },
+];
+
+const TEMPLATE_ANIMATION_OPTIONS: {
+  id: TemplateAnimation;
+  labelEn: string;
+  labelAr: string;
+  descEn: string;
+  descAr: string;
+  badgeEn?: string;
+  badgeAr?: string;
+}[] = [
+  {
+    id: 'editorial',
+    labelEn: 'Editorial Reveal',
+    labelAr: 'كشف تحريري',
+    descEn: 'Diagonal portrait curtain, text wipe & light sheen.',
+    descAr: 'كشف قطري للصورة ومسح أنيق للاسم مع لمعة خفيفة.',
+    badgeEn: 'Default',
+    badgeAr: 'افتراضي',
+  },
+  {
+    id: 'cinematic',
+    labelEn: 'Cinematic Zoom',
+    labelAr: 'زوم سينمائي',
+    descEn: 'Smooth focus-in depth zoom across the entire card.',
+    descAr: 'دخول سينمائي بعمق زوم ناعم على التوقيع بالكامل.',
+  },
+  {
+    id: 'slide-cascade',
+    labelEn: 'Cascade Slide',
+    labelAr: 'انزلاق متتابع',
+    descEn: 'Elements glide smoothly from the side in sequence.',
+    descAr: 'العناصر تنزلق بنعومة وتتابع من الجانب واحد تلو الآخر.',
+  },
+  {
+    id: 'elastic-pop',
+    labelEn: 'Elastic Pop',
+    labelAr: 'قفزة مرنة',
+    descEn: 'Playful spring overshoot on portrait, badge & icons.',
+    descAr: 'حركة مرنة حيوية على الصورة وشارة التوثيق والأيقونات.',
+  },
+  {
+    id: 'minimal-fade',
+    labelEn: 'Minimal Fade',
+    labelAr: 'تلاشي هادئ',
+    descEn: 'Quiet executive fade-in with zero glare or flash.',
+    descAr: 'ظهور هادئ وفخم بدون لمعان — مناسب للإيميلات الرسمية.',
+  },
+  {
+    id: 'none',
+    labelEn: 'Static (No Motion)',
+    labelAr: 'ثابت (بدون حركة)',
+    descEn: 'Completely still signature with zero animation.',
+    descAr: 'توقيع ثابت تمامًا بدون أي حركة.',
+  },
+];
+
+const ANIMATION_HOLD_OPTIONS: { ms: number; labelEn: string; labelAr: string }[] = [
+  { ms: 3000, labelEn: 'Fast (3s)', labelAr: 'سريع (3ث)' },
+  { ms: 5000, labelEn: 'Normal (5s)', labelAr: 'متوازن (5ث)' },
+  { ms: 8000, labelEn: 'Calm (8s)', labelAr: 'هادئ (8ث)' },
+];
+
 function TemplateWireframe({
   id,
   accent,
@@ -113,6 +252,101 @@ function TemplateWireframe({
           className="w-12 rounded-lg"
           style={{ background: `linear-gradient(135deg, ${accent}, #0F172A)` }}
         />
+      </div>
+    );
+  }
+
+  if (id === 'swiss-grotesk') {
+    return (
+      <div
+        className={`relative flex h-16 flex-col justify-between overflow-hidden rounded-lg border px-2.5 py-2.5 ${
+          isDark
+            ? 'border-white/10 bg-[#1A1B1E]'
+            : 'border-[#DCDCD9] bg-[#E7E7E5]'
+        }`}
+      >
+        {/* Center: Oversized Name + Underlined Email */}
+        <div className="space-y-1.5">
+          <div className={`h-2.5 w-3/4 rounded-sm ${bar}`} />
+          <div className={`h-1.5 w-1/2 rounded-full ${barSoft}`} />
+        </div>
+        {/* Bottom: 2-col info + bold diagonal corner arrow */}
+        <div className="flex items-end justify-between">
+          <div className="flex gap-2.5">
+            <div className={`h-1 w-8 rounded-full ${barSoft}`} />
+            <div className={`h-1 w-9 rounded-full ${barSoft}`} />
+          </div>
+          <svg className={`h-3.5 w-3.5 ${isDark ? 'text-white' : 'text-[#1C1C1C]'}`} viewBox="0 0 24 24" fill="none">
+            <path d="M5 5L19 19M19 7V19H7" stroke="currentColor" strokeWidth="3.5" strokeLinecap="square" />
+          </svg>
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'editorial-studio') {
+    return (
+      <div
+        className={`relative flex h-16 overflow-hidden rounded-lg border ${
+          isDark
+            ? 'border-white/10 bg-gradient-to-br from-[#1B1D23] to-[#111217]'
+            : 'border-slate-200/90 bg-gradient-to-br from-[#F4F5F7] to-[#E2E6EC]'
+        }`}
+      >
+        {/* Left Two-Tone Serif + Dual Pills */}
+        <div className="flex flex-1 flex-col justify-center gap-1 px-2.5 py-2">
+          <div className={`h-2 w-4/5 rounded-full ${bar}`} />
+          <div className={`h-2 w-3/5 rounded-full ${barSoft}`} />
+          <div className="mt-1 flex items-center gap-1">
+            <span className={`h-2.5 w-8 rounded-[4px] ${isDark ? 'bg-white/90' : 'bg-[#111317]'}`} />
+            <span
+              className={`h-2.5 w-7 rounded-[4px] border ${
+                isDark ? 'border-white/20 bg-white/5' : 'border-slate-300 bg-white/70'
+              }`}
+            />
+          </div>
+        </div>
+        {/* Right B&W Portrait Cutout + Floating Dark Glass Overlay */}
+        <div className="relative flex w-[38%] shrink-0 items-end justify-end overflow-hidden bg-gradient-to-b from-slate-400/20 to-slate-900/35">
+          <div className="mb-1.5 me-1.5 flex items-center gap-1 rounded-md border border-white/20 bg-[#14161C]/80 px-1.5 py-1">
+            <span className="h-1 w-5 rounded-full bg-white/80" />
+            <span className="h-2.5 w-2.5 rounded-[3px] bg-white" />
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  if (id === 'sovereign-ministry') {
+    return (
+      <div className={`relative flex h-16 overflow-hidden rounded-lg border ${isDark ? 'border-[#C8A24E]/25 bg-[#121318]' : 'border-[#C8A24E]/35 bg-white'}`}>
+        {/* Top metallic gold hairline */}
+        <span
+          className="absolute inset-x-0 top-0 h-[2.5px]"
+          style={{ background: 'linear-gradient(90deg, #0A2622, #C8A24E, #E5C77B, #0A2622)' }}
+        />
+        {/* Left Emerald Sovereign Emblem Vault */}
+        <div className="flex w-[32%] shrink-0 flex-col items-center justify-center gap-1 bg-[#0A2622] px-1.5 pt-1">
+          <span className="flex h-7 w-7 items-center justify-center rounded-full border border-[#C8A24E]/80 bg-[#C8A24E]/15">
+            <span className="h-3 w-3 rotate-45 rounded-[2px] border border-[#E5C77B]" />
+          </span>
+          <div className="h-1 w-8 rounded-full bg-[#E5C77B]/75" />
+        </div>
+        {/* Right Protocol Details */}
+        <div className="flex flex-1 flex-col justify-center gap-1.5 px-2.5 pt-1">
+          <div className="flex items-center gap-1.5">
+            <span className={`h-5 w-5 shrink-0 rounded-full border border-[#C8A24E]/60 ${bar}`} />
+            <div className="flex-1 space-y-1">
+              <div className={`h-2 w-3/4 rounded-full ${bar}`} />
+              <div className="h-1 w-1/2 rounded-full bg-[#C8A24E]" />
+            </div>
+          </div>
+          <div className="h-[1px] w-full bg-[#C8A24E]/40" />
+          <div className="grid grid-cols-2 gap-1.5">
+            <div className={`h-1 w-full rounded-full ${barSoft}`} />
+            <div className={`h-1 w-4/5 rounded-full ${barSoft}`} />
+          </div>
+        </div>
       </div>
     );
   }
@@ -336,6 +570,7 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   const companyPlanName = user?.subscription?.planName || 'Company Business';
 
   const [section, setSection] = useState<DashSection>('layout');
+  const [layoutTab, setLayoutTab] = useState<'templates' | 'motion' | 'footer'>('templates');
   const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [profileMenuOpen, setProfileMenuOpen] = useState(false);
   const [avatarSrc, setAvatarSrc] = useState(user?.avatarUrl || REAL_USER_AVATAR);
@@ -367,12 +602,19 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
   const exportRunRef = useRef(0);
 
   useEffect(() => {
-    if ((section !== 'layout' && section !== 'info-data') || mailModalOpen) return;
+    if (
+      (section !== 'layout' && section !== 'info-data') ||
+      mailModalOpen ||
+      activeConfig.templateAnimation === 'none'
+    ) {
+      return;
+    }
+    const hold = activeConfig.animationHoldMs ?? 5000;
     const timer = window.setInterval(() => {
       setReplayKey((k) => k + 1);
-    }, 6200);
+    }, hold + 1250);
     return () => window.clearInterval(timer);
-  }, [section, mailModalOpen]);
+  }, [section, mailModalOpen, activeConfig.templateAnimation, activeConfig.animationHoldMs]);
 
   // Invalidate any stale exported GIF/HTML whenever the user edits signature fields
   useEffect(() => {
@@ -466,7 +708,20 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
       }
 
       // 2. Render fresh Animated GIF + upload all icons & build complete email HTML from the latest edits
-      const result = await buildEmailReadyAnimatedSignature(configToExport);
+      // Prefer in-memory data: URLs when just uploaded so canvas rendering never fails on a fresh CDN round-trip
+      const renderConfig: SignatureConfig = {
+        ...configToExport,
+        templateAnimation: latestSnapshot.templateAnimation ?? configToExport.templateAnimation,
+        animationHoldMs: latestSnapshot.animationHoldMs ?? configToExport.animationHoldMs,
+        footerAnimation: latestSnapshot.footerAnimation ?? configToExport.footerAnimation,
+        avatarUrl: latestSnapshot.avatarUrl?.startsWith('data:')
+          ? latestSnapshot.avatarUrl
+          : configToExport.avatarUrl,
+        logoUrl: latestSnapshot.logoUrl?.startsWith('data:')
+          ? latestSnapshot.logoUrl
+          : configToExport.logoUrl,
+      };
+      const result = await buildEmailReadyAnimatedSignature(renderConfig);
       if (runId !== exportRunRef.current) {
         if (result.gifPreviewUrl) URL.revokeObjectURL(result.gifPreviewUrl);
         return;
@@ -586,8 +841,10 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
       accentColor: accent,
       showSignOff: tplId === 'founder-script' || tplId === 'executive',
       showBanner: tplId === 'split-brand',
-      showDivider: tplId === 'minimal-verified' ? true : prev.showDivider,
-      showLogo: tplId === 'minimal-verified' ? true : prev.showLogo,
+      showDivider:
+        tplId === 'minimal-verified' || tplId === 'sovereign-ministry' ? true : prev.showDivider,
+      showLogo:
+        tplId === 'minimal-verified' || tplId === 'sovereign-ministry' ? true : prev.showLogo,
     }));
     setExportResult((prev) => {
       if (prev?.gifPreviewUrl) URL.revokeObjectURL(prev.gifPreviewUrl);
@@ -865,11 +1122,11 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
 
         {/* ==================== SECTION BODY ==================== */}
         {section === 'layout' ? (
-          /* 70% Preview (Left) + 30% Templates (Right) */
+          /* Preview (Left flex-1) + Generous Wider Designer Panel (Right 400-440px) */
           <div className="flex min-h-0 flex-1 flex-col lg:flex-row">
-            {/* LEFT 70% — LIVE DEVICE PREVIEW STAGE */}
+            {/* LEFT — LIVE DEVICE PREVIEW STAGE */}
             <section
-              className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-start overflow-y-auto px-6 py-8 sm:px-10 lg:w-[70%] lg:flex-none ${
+              className={`relative flex min-h-0 w-full flex-1 flex-col items-center justify-start overflow-y-auto px-6 py-8 sm:px-8 ${
                 isDark ? 'bg-[#121317] bg-studio-dots-dark' : 'bg-[#FAFAFC] bg-studio-dots'
               }`}
             >
@@ -885,116 +1142,799 @@ export const TeamDashboard: React.FC<TeamDashboardProps> = ({
               />
             </section>
 
-            {/* RIGHT 30% — TEMPLATES SELECTOR PANEL */}
+            {/* RIGHT — WIDER TEMPLATES / MOTION / FOOTER DESIGNER PANEL */}
             <aside
-              className={`flex min-h-0 w-full flex-col border-t lg:w-[30%] lg:flex-none lg:border-s lg:border-t-0 ${borderLine} ${
+              className={`flex min-h-0 w-full flex-col border-t lg:w-[400px] xl:w-[440px] lg:flex-none lg:border-s lg:border-t-0 ${borderLine} ${
                 isDark ? 'bg-[#0F1014]' : 'bg-white'
               }`}
             >
-              <div className={`flex items-center justify-between border-b px-5 py-4 ${borderLine}`}>
-                <div>
-                  <h2 className="text-sm font-bold">
-                    {isAr ? 'القوالب' : 'Templates'}
-                  </h2>
-                  <p className={`mt-0.5 text-[11px] ${mutedText}`}>
-                    {isTemplateLocked
-                      ? isAr
-                        ? `قالب ثابت بواسطة ${memberPolicy?.companyName || 'الشركة'}`
-                        : `Locked by ${memberPolicy?.companyName || 'your company'}`
-                      : isAr
-                      ? 'اختر القالب المناسب لمعاينته مباشرة'
-                      : 'Pick a layout to preview live'}
-                  </p>
-                </div>
-                <span
-                  className={`rounded-lg px-2 py-0.5 text-[11px] font-bold ${
-                    isTemplateLocked
-                      ? 'bg-amber-500/15 text-amber-400'
-                      : isDark
-                      ? 'bg-white/[0.06] text-zinc-300'
-                      : 'bg-slate-100 text-slate-600'
+              {/* Segmented Switcher: Templates | Motion | Footer */}
+              <div className={`border-b px-4 py-3.5 ${borderLine}`}>
+                <div
+                  className={`grid grid-cols-3 gap-1 rounded-xl border p-1 ${
+                    isDark
+                      ? 'border-white/[0.07] bg-[#15161C]'
+                      : 'border-slate-200 bg-slate-100/80'
                   }`}
                 >
-                  {isTemplateLocked ? (
-                    <Lock className="h-3.5 w-3.5" />
-                  ) : (
-                    TEMPLATE_CATALOG.length
-                  )}
-                </span>
+                  <button
+                    type="button"
+                    onClick={() => setLayoutTab('templates')}
+                    className={`flex items-center justify-center gap-1 rounded-lg py-2 text-[11.5px] font-bold transition ${
+                      layoutTab === 'templates'
+                        ? isDark
+                          ? 'bg-[#22242E] text-white shadow-xs'
+                          : 'bg-white text-slate-900 shadow-xs'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-zinc-200'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <LayoutGrid className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{isAr ? 'القوالب' : 'Templates'}</span>
+                    {isTemplateLocked && <Lock className="h-2.5 w-2.5 shrink-0 text-amber-400" />}
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLayoutTab('motion')}
+                    className={`flex items-center justify-center gap-1 rounded-lg py-2 text-[11.5px] font-bold transition ${
+                      layoutTab === 'motion'
+                        ? isDark
+                          ? 'bg-[#22242E] text-white shadow-xs'
+                          : 'bg-white text-slate-900 shadow-xs'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-zinc-200'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <Wand2 className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{isAr ? 'الأنميشن' : 'Motion'}</span>
+                  </button>
+
+                  <button
+                    type="button"
+                    onClick={() => setLayoutTab('footer')}
+                    className={`flex items-center justify-center gap-1 rounded-lg py-2 text-[11.5px] font-bold transition ${
+                      layoutTab === 'footer'
+                        ? isDark
+                          ? 'bg-[#22242E] text-white shadow-xs'
+                          : 'bg-white text-slate-900 shadow-xs'
+                        : isDark
+                        ? 'text-zinc-400 hover:text-zinc-200'
+                        : 'text-slate-500 hover:text-slate-900'
+                    }`}
+                  >
+                    <PanelBottom className="h-3.5 w-3.5 shrink-0" />
+                    <span className="truncate">{isAr ? 'الفوتر' : 'Footer'}</span>
+                    {activeConfig.showFooter && (
+                      <span className="h-1.5 w-1.5 shrink-0 rounded-full bg-emerald-500" />
+                    )}
+                  </button>
+                </div>
               </div>
 
-              {isTemplateLocked && memberPolicy && (
-                <div
-                  className={`mx-4 mt-4 flex items-start gap-2.5 rounded-2xl border p-3 text-[11px] leading-relaxed ${
-                    isDark
-                      ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
-                      : 'border-amber-200 bg-amber-50 text-amber-900'
-                  }`}
-                >
-                  <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
-                  <span>
-                    {isAr
-                      ? `اختارت شركة ${memberPolicy.companyName || 'شركتك'} القالب الافتراضي لتوقيعك. يمكنك تعديل بياناتك الشخصية بحرية من تبويب البيانات والمعلومات.`
-                      : `${memberPolicy.companyName || 'Your company'} assigned this default template for your signature. You can edit your personal details in Info & Data.`}
-                  </span>
-                </div>
-              )}
-
-              <div className="flex-1 space-y-3 overflow-y-auto p-4">
-                {TEMPLATE_CATALOG.map((tpl) => {
-                  const selected = activeConfig.template === tpl.id;
-                  const lockedOther = isTemplateLocked && !selected;
-                  return (
-                    <button
-                      key={tpl.id}
-                      type="button"
-                      disabled={lockedOther}
-                      onClick={() => handleSelectTemplate(tpl.id, tpl.accent)}
-                      className={`group w-full rounded-2xl border p-3.5 text-start transition-all ${
-                        lockedOther
-                          ? isDark
-                            ? 'cursor-not-allowed border-white/[0.04] bg-[#121318] opacity-45'
-                            : 'cursor-not-allowed border-slate-200/70 bg-slate-50/50 opacity-45'
-                          : selected
-                          ? isDark
-                            ? 'border-white/30 bg-[#1B1D24]'
-                            : 'border-slate-900 bg-slate-50 shadow-xs'
-                          : isDark
-                          ? 'border-white/[0.06] bg-[#15161B] hover:border-white/15 hover:bg-[#191B21]'
-                          : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
+              {layoutTab === 'templates' ? (
+                <>
+                  {isTemplateLocked && memberPolicy && (
+                    <div
+                      className={`mx-4 mt-4 flex items-start gap-2.5 rounded-2xl border p-3 text-[11px] leading-relaxed ${
+                        isDark
+                          ? 'border-amber-500/25 bg-amber-500/10 text-amber-200'
+                          : 'border-amber-200 bg-amber-50 text-amber-900'
                       }`}
                     >
-                      <TemplateWireframe id={tpl.id} accent={tpl.accent} isDark={isDark} />
+                      <Lock className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+                      <span>
+                        {isAr
+                          ? `اختارت شركة ${memberPolicy.companyName || 'شركتك'} القالب الافتراضي لتوقيعك. يمكنك تعديل بياناتك الشخصية بحرية من تبويب البيانات والمعلومات.`
+                          : `${memberPolicy.companyName || 'Your company'} assigned this default template for your signature. You can edit your personal details in Info & Data.`}
+                      </span>
+                    </div>
+                  )}
 
-                      <div className="mt-3 flex items-center justify-between gap-2">
-                        <div className="min-w-0">
-                          <div className="truncate text-[13px] font-bold">
-                            {isAr ? tpl.nameAr : tpl.nameEn}
-                          </div>
-                          <p className={`mt-0.5 line-clamp-1 text-[11px] ${mutedText}`}>
-                            {isAr ? tpl.descAr : tpl.descEn}
-                          </p>
-                        </div>
-
-                        {selected ? (
-                          <span
-                            className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
-                              isDark ? 'bg-white text-black' : 'bg-slate-900 text-white'
+                  <div className="flex-1 space-y-3 overflow-y-auto p-4">
+                    {TEMPLATE_CATALOG.map((tpl) => {
+                      const selected = activeConfig.template === tpl.id;
+                      const lockedOther = isTemplateLocked && !selected;
+                      return (
+                        <div key={tpl.id} className="space-y-2.5">
+                          <button
+                            type="button"
+                            disabled={lockedOther}
+                            onClick={() => handleSelectTemplate(tpl.id, tpl.accent)}
+                            className={`group w-full rounded-2xl border p-3.5 text-start transition-all ${
+                              lockedOther
+                                ? isDark
+                                  ? 'cursor-not-allowed border-white/[0.04] bg-[#121318] opacity-45'
+                                  : 'cursor-not-allowed border-slate-200/70 bg-slate-50/50 opacity-45'
+                                : selected
+                                ? isDark
+                                  ? 'border-white/30 bg-[#1B1D24]'
+                                  : 'border-slate-900 bg-slate-50 shadow-xs'
+                                : isDark
+                                ? 'border-white/[0.06] bg-[#15161B] hover:border-white/15 hover:bg-[#191B21]'
+                                : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/60'
                             }`}
                           >
-                            <Check className="h-3 w-3" />
-                          </span>
-                        ) : (
-                          <span
-                            className="h-2.5 w-2.5 shrink-0 rounded-full opacity-75"
-                            style={{ backgroundColor: tpl.accent }}
-                          />
-                        )}
-                      </div>
+                            <TemplateWireframe id={tpl.id} accent={tpl.accent} isDark={isDark} />
+
+                            <div className="mt-3 flex items-center justify-between gap-2">
+                              <div className="min-w-0">
+                                <div className="truncate text-[13px] font-bold">
+                                  {isAr ? tpl.nameAr : tpl.nameEn}
+                                </div>
+                                <p className={`mt-0.5 line-clamp-1 text-[11px] ${mutedText}`}>
+                                  {isAr ? tpl.descAr : tpl.descEn}
+                                </p>
+                              </div>
+
+                              {selected ? (
+                                <span
+                                  className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-full ${
+                                    isDark ? 'bg-white text-black' : 'bg-slate-900 text-white'
+                                  }`}
+                                >
+                                  <Check className="h-3 w-3" />
+                                </span>
+                              ) : (
+                                <span
+                                  className="h-2.5 w-2.5 shrink-0 rounded-full opacity-75"
+                                  style={{ backgroundColor: tpl.accent }}
+                                />
+                              )}
+                            </div>
+                          </button>
+
+                          {/* Inline Background & Font Color Customizer for Swiss Grotesk */}
+                          {selected && tpl.id === 'swiss-grotesk' && (
+                            <div
+                              className={`space-y-3 rounded-2xl border p-3.5 ${
+                                isDark
+                                  ? 'border-white/[0.09] bg-[#14151B]'
+                                  : 'border-slate-200 bg-slate-50/90'
+                              }`}
+                            >
+                              <div className="flex items-center gap-2 text-xs font-extrabold">
+                                <Palette className="h-3.5 w-3.5 text-[#0000FF]" />
+                                <span>
+                                  {isAr ? 'ألوان الكارت والخط' : 'Card & Typography Colors'}
+                                </span>
+                              </div>
+
+                              {/* Background Color */}
+                              <div>
+                                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">
+                                  <span className={mutedText}>
+                                    {isAr ? 'لون الخلفية (Background)' : 'Background Color'}
+                                  </span>
+                                  <span className="font-mono text-[10.5px] opacity-80">
+                                    {(activeConfig.cardBgColor || '#E7E7E5').toUpperCase()}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {[
+                                    '#E7E7E5',
+                                    '#FFFFFF',
+                                    '#F5F1E8',
+                                    '#141518',
+                                    '#0A2622',
+                                    '#0038FF',
+                                    '#D94E2A',
+                                  ].map((swatch) => {
+                                    const isCur =
+                                      (activeConfig.cardBgColor || '#E7E7E5').toLowerCase() ===
+                                      swatch.toLowerCase();
+                                    return (
+                                      <button
+                                        key={`sw-bg-${swatch}`}
+                                        type="button"
+                                        onClick={() =>
+                                          setActiveConfig((prev) => ({
+                                            ...prev,
+                                            cardBgColor: swatch,
+                                            // Auto-contrast text if switching between dark/light preset
+                                            cardTextColor:
+                                              ['#141518', '#0A2622', '#0038FF', '#D94E2A'].includes(
+                                                swatch
+                                              ) &&
+                                              (prev.cardTextColor || '#1C1C1C').toLowerCase() ===
+                                                '#1c1c1c'
+                                                ? '#FFFFFF'
+                                                : ['#E7E7E5', '#FFFFFF', '#F5F1E8'].includes(
+                                                    swatch
+                                                  ) &&
+                                                  (prev.cardTextColor || '#1C1C1C').toLowerCase() ===
+                                                    '#ffffff'
+                                                ? '#1C1C1C'
+                                                : prev.cardTextColor || '#1C1C1C',
+                                          }))
+                                        }
+                                        className={`h-6 w-6 rounded-full border transition ${
+                                          isCur
+                                            ? 'scale-110 ring-2 ring-[#0000FF] ring-offset-1 ring-offset-transparent'
+                                            : 'border-black/15 hover:scale-105'
+                                        }`}
+                                        style={{ backgroundColor: swatch }}
+                                        title={swatch}
+                                      />
+                                    );
+                                  })}
+                                  <label
+                                    className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border px-2 text-[10px] font-bold transition ${
+                                      isDark
+                                        ? 'border-white/15 bg-white/[0.06] text-zinc-200 hover:bg-white/10'
+                                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <input
+                                      type="color"
+                                      value={activeConfig.cardBgColor || '#E7E7E5'}
+                                      onChange={(e) =>
+                                        setActiveConfig((prev) => ({
+                                          ...prev,
+                                          cardBgColor: e.target.value,
+                                        }))
+                                      }
+                                      className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                                    />
+                                    <span>{isAr ? 'مخصص' : 'Custom'}</span>
+                                  </label>
+                                </div>
+                              </div>
+
+                              {/* Font / Text Color */}
+                              <div>
+                                <div className="mb-1.5 flex items-center justify-between text-[11px] font-semibold">
+                                  <span className={mutedText}>
+                                    {isAr ? 'لون الخط (Font Color)' : 'Font Color'}
+                                  </span>
+                                  <span className="font-mono text-[10.5px] opacity-80">
+                                    {(activeConfig.cardTextColor || '#1C1C1C').toUpperCase()}
+                                  </span>
+                                </div>
+                                <div className="flex flex-wrap items-center gap-1.5">
+                                  {[
+                                    '#1C1C1C',
+                                    '#FFFFFF',
+                                    '#0A2622',
+                                    '#0038FF',
+                                    '#C8A24E',
+                                    '#D94E2A',
+                                    '#475569',
+                                  ].map((swatch) => {
+                                    const isCur =
+                                      (activeConfig.cardTextColor || '#1C1C1C').toLowerCase() ===
+                                      swatch.toLowerCase();
+                                    return (
+                                      <button
+                                        key={`sw-fg-${swatch}`}
+                                        type="button"
+                                        onClick={() =>
+                                          setActiveConfig((prev) => ({
+                                            ...prev,
+                                            cardTextColor: swatch,
+                                          }))
+                                        }
+                                        className={`h-6 w-6 rounded-full border transition ${
+                                          isCur
+                                            ? 'scale-110 ring-2 ring-[#0000FF] ring-offset-1 ring-offset-transparent'
+                                            : 'border-black/15 hover:scale-105'
+                                        }`}
+                                        style={{ backgroundColor: swatch }}
+                                        title={swatch}
+                                      />
+                                    );
+                                  })}
+                                  <label
+                                    className={`inline-flex h-6 cursor-pointer items-center gap-1 rounded-full border px-2 text-[10px] font-bold transition ${
+                                      isDark
+                                        ? 'border-white/15 bg-white/[0.06] text-zinc-200 hover:bg-white/10'
+                                        : 'border-slate-300 bg-white text-slate-700 hover:bg-slate-100'
+                                    }`}
+                                  >
+                                    <input
+                                      type="color"
+                                      value={activeConfig.cardTextColor || '#1C1C1C'}
+                                      onChange={(e) =>
+                                        setActiveConfig((prev) => ({
+                                          ...prev,
+                                          cardTextColor: e.target.value,
+                                        }))
+                                      }
+                                      className="h-3.5 w-3.5 cursor-pointer border-0 bg-transparent p-0"
+                                    />
+                                    <span>{isAr ? 'مخصص' : 'Custom'}</span>
+                                  </label>
+                                </div>
+                              </div>
+                            </div>
+                          )}
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
+              ) : layoutTab === 'motion' ? (
+                /* ==================== WHOLE-TEMPLATE MOTION PANEL ==================== */
+                <div className="flex-1 space-y-4 overflow-y-auto p-4">
+                  <div className="flex items-center justify-between gap-2">
+                    <div>
+                      <h3 className="text-xs font-extrabold">
+                        {isAr ? 'أنميشن التمبلت ككل' : 'Template Animation'}
+                      </h3>
+                      <p className={`mt-0.5 text-[11px] ${mutedText}`}>
+                        {isAr
+                          ? 'اختر حركة دخول التوقيع بالكامل في البريفيو والإيميل'
+                          : 'Choose how the entire signature animates in Preview & Mail'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => setReplayKey((k) => k + 1)}
+                      className={`inline-flex h-8 shrink-0 items-center gap-1 rounded-xl border px-2.5 text-[11px] font-bold transition ${pillSurface}`}
+                    >
+                      <RotateCcw className="h-3 w-3" />
+                      <span>{isAr ? 'إعادة' : 'Replay'}</span>
                     </button>
-                  );
-                })}
-              </div>
+                  </div>
+
+                  {/* 6 Template Animation Preset Cards */}
+                  <div className="space-y-2.5">
+                    {TEMPLATE_ANIMATION_OPTIONS.map((opt) => {
+                      const active =
+                        (activeConfig.templateAnimation || 'editorial') === opt.id;
+                      return (
+                        <button
+                          key={opt.id}
+                          type="button"
+                          onClick={() => {
+                            setActiveConfig((prev) => ({
+                              ...prev,
+                              templateAnimation: opt.id,
+                            }));
+                            setReplayKey((k) => k + 1);
+                          }}
+                          className={`flex w-full items-start justify-between gap-3 rounded-2xl border p-3.5 text-start transition-all ${
+                            active
+                              ? 'border-[#0000FF] bg-[#0000FF]/12 ring-1 ring-[#0000FF]/40'
+                              : isDark
+                              ? 'border-white/[0.07] bg-[#15161B] hover:border-white/20 hover:bg-[#191B22]'
+                              : 'border-slate-200 bg-white hover:border-slate-300 hover:bg-slate-50/70'
+                          }`}
+                        >
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2">
+                              <span className="text-[13px] font-bold">
+                                {isAr ? opt.labelAr : opt.labelEn}
+                              </span>
+                              {opt.badgeEn && (
+                                <span
+                                  className={`rounded-md px-1.5 py-0.5 text-[9.5px] font-bold ${
+                                    isDark
+                                      ? 'bg-white/[0.08] text-zinc-300'
+                                      : 'bg-slate-100 text-slate-600'
+                                  }`}
+                                >
+                                  {isAr ? opt.badgeAr : opt.badgeEn}
+                                </span>
+                              )}
+                            </div>
+                            <p className={`mt-1 text-[11px] leading-snug ${mutedText}`}>
+                              {isAr ? opt.descAr : opt.descEn}
+                            </p>
+                          </div>
+
+                          <span
+                            className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-full border transition ${
+                              active
+                                ? 'border-[#0000FF] bg-[#0000FF] text-white'
+                                : isDark
+                                ? 'border-white/15 bg-transparent'
+                                : 'border-slate-300 bg-transparent'
+                            }`}
+                          >
+                            {active && <Check className="h-3 w-3 stroke-[3]" />}
+                          </span>
+                        </button>
+                      );
+                    })}
+                  </div>
+
+                  {/* Loop Hold / Calm Pause Duration */}
+                  {(activeConfig.templateAnimation || 'editorial') !== 'none' && (
+                    <div
+                      className={`rounded-2xl border p-3.5 ${
+                        isDark
+                          ? 'border-white/[0.07] bg-[#15161B]'
+                          : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="text-xs font-bold">
+                        {isAr ? 'مدة السكون بين كل إعادة' : 'Pause Between Loops'}
+                      </div>
+                      <p className={`mt-0.5 text-[11px] ${mutedText}`}>
+                        {isAr
+                          ? 'الوقت اللي بيثبت فيه التوقيع قبل ما يعيد الحركة'
+                          : 'How long the signature stays calm before replaying'}
+                      </p>
+                      <div className="mt-3 grid grid-cols-3 gap-1.5">
+                        {ANIMATION_HOLD_OPTIONS.map((holdOpt) => {
+                          const selected =
+                            (activeConfig.animationHoldMs ?? 5000) === holdOpt.ms;
+                          return (
+                            <button
+                              key={holdOpt.ms}
+                              type="button"
+                              onClick={() => {
+                                setActiveConfig((prev) => ({
+                                  ...prev,
+                                  animationHoldMs: holdOpt.ms,
+                                }));
+                                setReplayKey((k) => k + 1);
+                              }}
+                              className={`rounded-xl border py-2 text-[11px] font-bold transition ${
+                                selected
+                                  ? 'border-[#0000FF] bg-[#0000FF] text-white shadow-xs'
+                                  : isDark
+                                  ? 'border-white/[0.08] bg-[#0D0E13] text-zinc-300 hover:border-white/20'
+                                  : 'border-slate-200 bg-slate-50 text-slate-700 hover:bg-slate-100'
+                              }`}
+                            >
+                              {isAr ? holdOpt.labelAr : holdOpt.labelEn}
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  )}
+                </div>
+              ) : (
+                /* ==================== FOOTER DESIGNER PANEL ==================== */
+                <div className="flex-1 space-y-4 overflow-y-auto p-4">
+                  {/* Enable Footer Toggle Card */}
+                  <div
+                    className={`flex items-center justify-between gap-3 rounded-2xl border p-3.5 ${
+                      isDark
+                        ? 'border-white/[0.08] bg-[#15161B]'
+                        : 'border-slate-200 bg-slate-50/80'
+                    }`}
+                  >
+                    <div className="min-w-0">
+                      <div className="text-[13px] font-bold">
+                        {isAr ? 'تفعيل فوتر التوقيع' : 'Enable Signature Footer'}
+                      </div>
+                      <p className={`mt-0.5 text-[11px] ${mutedText}`}>
+                        {isAr
+                          ? 'شريط سفلي ملون ومتحرك أسفل التوقيع'
+                          : 'Animated colored bar under your signature'}
+                      </p>
+                    </div>
+                    <button
+                      type="button"
+                      role="switch"
+                      aria-checked={Boolean(activeConfig.showFooter)}
+                      onClick={() => {
+                        setActiveConfig((prev) => ({
+                          ...prev,
+                          showFooter: !prev.showFooter,
+                          footerText:
+                            prev.footerText ||
+                            'Explore our latest work or book a quick call →',
+                          footerBgColor: prev.footerBgColor || '#0F172A',
+                          footerTextColor: prev.footerTextColor || '#FFFFFF',
+                          footerAnimation: prev.footerAnimation || 'shimmer',
+                        }));
+                        setReplayKey((k) => k + 1);
+                      }}
+                      className={`relative inline-flex h-6 w-11 shrink-0 cursor-pointer items-center rounded-full transition-colors ${
+                        activeConfig.showFooter
+                          ? 'bg-[#0000FF]'
+                          : isDark
+                          ? 'bg-white/15'
+                          : 'bg-slate-300'
+                      }`}
+                    >
+                      <span
+                        className={`inline-block h-4.5 w-4.5 transform rounded-full bg-white shadow transition-transform ${
+                          activeConfig.showFooter
+                            ? isAr
+                              ? '-translate-x-5.5'
+                              : 'translate-x-5.5'
+                            : isAr
+                            ? '-translate-x-1'
+                            : 'translate-x-1'
+                        }`}
+                      />
+                    </button>
+                  </div>
+
+                  {/* Footer Controls (dimmed softly when toggled OFF, auto-enables if edited) */}
+                  <div
+                    className={`space-y-4 transition-opacity ${
+                      activeConfig.showFooter ? 'opacity-100' : 'opacity-55'
+                    }`}
+                  >
+                    {/* Footer Text */}
+                    <div
+                      className={`space-y-3 rounded-2xl border p-3.5 ${
+                        isDark
+                          ? 'border-white/[0.07] bg-[#15161B]'
+                          : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-bold">
+                        <Type className="h-3.5 w-3.5 text-[#0000FF]" />
+                        <span>{isAr ? 'النص داخل الفوتر' : 'Footer Text'}</span>
+                      </div>
+
+                      <input
+                        type="text"
+                        dir="auto"
+                        value={activeConfig.footerText ?? ''}
+                        onChange={(e) =>
+                          setActiveConfig((prev) => ({
+                            ...prev,
+                            showFooter: true,
+                            footerText: e.target.value,
+                          }))
+                        }
+                        placeholder={
+                          isAr
+                            ? 'مثال: احجز مكالمة سريعة أو شاهد أحدث أعمالنا →'
+                            : 'e.g. Book a quick intro call or view our portfolio →'
+                        }
+                        className={`h-9 w-full rounded-xl border px-3 text-xs font-medium outline-none transition ${
+                          isDark
+                            ? 'border-white/[0.09] bg-[#0D0E13] text-white placeholder:text-zinc-500 focus:border-[#0000FF]'
+                            : 'border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-[#0000FF] focus:bg-white'
+                        }`}
+                      />
+
+                      <div className="relative">
+                        <Link2
+                          className={`pointer-events-none absolute start-3 top-1/2 h-3.5 w-3.5 -translate-y-1/2 ${mutedText}`}
+                        />
+                        <input
+                          type="url"
+                          dir="ltr"
+                          value={activeConfig.footerUrl ?? ''}
+                          onChange={(e) =>
+                            setActiveConfig((prev) => ({
+                              ...prev,
+                              footerUrl: e.target.value,
+                            }))
+                          }
+                          placeholder={
+                            isAr ? 'رابط اختياري عند الضغط (https://...)' : 'Optional click link (https://...)'
+                          }
+                          className={`h-9 w-full rounded-xl border pe-3 ps-8 text-xs font-medium outline-none transition ${
+                            isDark
+                              ? 'border-white/[0.09] bg-[#0D0E13] text-white placeholder:text-zinc-500 focus:border-[#0000FF]'
+                              : 'border-slate-200 bg-slate-50 text-slate-900 placeholder:text-slate-400 focus:border-[#0000FF] focus:bg-white'
+                          }`}
+                        />
+                      </div>
+                    </div>
+
+                    {/* Footer Colors (Background + Text) */}
+                    <div
+                      className={`space-y-4 rounded-2xl border p-3.5 ${
+                        isDark
+                          ? 'border-white/[0.07] bg-[#15161B]'
+                          : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center gap-2 text-xs font-bold">
+                        <Palette className="h-3.5 w-3.5 text-[#0000FF]" />
+                        <span>{isAr ? 'ألوان الفوتر' : 'Footer Colors'}</span>
+                      </div>
+
+                      {/* Background Color */}
+                      <div>
+                        <div className="mb-2 flex items-center justify-between text-[11px]">
+                          <span className={`font-semibold ${mutedText}`}>
+                            {isAr ? 'لون الخلفية' : 'Background Color'}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold uppercase opacity-75">
+                            {activeConfig.footerBgColor || '#0F172A'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {FOOTER_BG_SWATCHES.map((hex) => {
+                            const selected =
+                              (activeConfig.footerBgColor || '#0F172A').toLowerCase() ===
+                              hex.toLowerCase();
+                            const needsDarkText =
+                              hex.toLowerCase() === '#ffffff' || hex.toLowerCase() === '#f1f5f9';
+                            return (
+                              <button
+                                key={hex}
+                                type="button"
+                                onClick={() =>
+                                  setActiveConfig((prev) => ({
+                                    ...prev,
+                                    showFooter: true,
+                                    footerBgColor: hex,
+                                    // Smart contrast nudge when picking light vs dark swatch
+                                    footerTextColor: needsDarkText
+                                      ? '#0F172A'
+                                      : prev.footerTextColor === '#0F172A'
+                                      ? '#FFFFFF'
+                                      : prev.footerTextColor || '#FFFFFF',
+                                  }))
+                                }
+                                className={`h-7 w-7 rounded-lg border transition hover:scale-105 ${
+                                  selected
+                                    ? 'ring-2 ring-[#0000FF] ring-offset-2 ring-offset-[#15161B]'
+                                    : isDark
+                                    ? 'border-white/15'
+                                    : 'border-slate-300'
+                                }`}
+                                style={{ backgroundColor: hex }}
+                                title={hex}
+                              />
+                            );
+                          })}
+                          <label
+                            className={`flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2 text-[10px] font-bold ${
+                              isDark
+                                ? 'border-white/15 bg-[#0D0E13] text-zinc-300 hover:border-white/30'
+                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                            }`}
+                            title={isAr ? 'لون مخصص' : 'Custom color'}
+                          >
+                            <input
+                              type="color"
+                              value={activeConfig.footerBgColor || '#0F172A'}
+                              onChange={(e) =>
+                                setActiveConfig((prev) => ({
+                                  ...prev,
+                                  showFooter: true,
+                                  footerBgColor: e.target.value,
+                                }))
+                              }
+                              className="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0"
+                            />
+                            <span>{isAr ? 'مخصص' : 'Custom'}</span>
+                          </label>
+                        </div>
+                      </div>
+
+                      {/* Text Color */}
+                      <div className={`border-t pt-3 ${borderLine}`}>
+                        <div className="mb-2 flex items-center justify-between text-[11px]">
+                          <span className={`font-semibold ${mutedText}`}>
+                            {isAr ? 'لون النص' : 'Text Color'}
+                          </span>
+                          <span className="font-mono text-[10px] font-bold uppercase opacity-75">
+                            {activeConfig.footerTextColor || '#FFFFFF'}
+                          </span>
+                        </div>
+                        <div className="flex flex-wrap items-center gap-1.5">
+                          {FOOTER_TEXT_SWATCHES.map((hex) => {
+                            const selected =
+                              (activeConfig.footerTextColor || '#FFFFFF').toLowerCase() ===
+                              hex.toLowerCase();
+                            return (
+                              <button
+                                key={hex}
+                                type="button"
+                                onClick={() =>
+                                  setActiveConfig((prev) => ({
+                                    ...prev,
+                                    showFooter: true,
+                                    footerTextColor: hex,
+                                  }))
+                                }
+                                className={`h-7 w-7 rounded-lg border transition hover:scale-105 ${
+                                  selected
+                                    ? 'ring-2 ring-[#0000FF] ring-offset-2 ring-offset-[#15161B]'
+                                    : isDark
+                                    ? 'border-white/15'
+                                    : 'border-slate-300'
+                                }`}
+                                style={{ backgroundColor: hex }}
+                                title={hex}
+                              />
+                            );
+                          })}
+                          <label
+                            className={`flex h-7 cursor-pointer items-center gap-1 rounded-lg border px-2 text-[10px] font-bold ${
+                              isDark
+                                ? 'border-white/15 bg-[#0D0E13] text-zinc-300 hover:border-white/30'
+                                : 'border-slate-200 bg-slate-50 text-slate-700 hover:border-slate-300'
+                            }`}
+                            title={isAr ? 'لون نص مخصص' : 'Custom text color'}
+                          >
+                            <input
+                              type="color"
+                              value={activeConfig.footerTextColor || '#FFFFFF'}
+                              onChange={(e) =>
+                                setActiveConfig((prev) => ({
+                                  ...prev,
+                                  showFooter: true,
+                                  footerTextColor: e.target.value,
+                                }))
+                              }
+                              className="h-4 w-4 cursor-pointer rounded border-0 bg-transparent p-0"
+                            />
+                            <span>{isAr ? 'مخصص' : 'Custom'}</span>
+                          </label>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Animation Style Selector */}
+                    <div
+                      className={`space-y-3 rounded-2xl border p-3.5 ${
+                        isDark
+                          ? 'border-white/[0.07] bg-[#15161B]'
+                          : 'border-slate-200 bg-white'
+                      }`}
+                    >
+                      <div className="flex items-center justify-between gap-2">
+                        <div className="flex items-center gap-2 text-xs font-bold">
+                          <Wand2 className="h-3.5 w-3.5 text-[#0000FF]" />
+                          <span>{isAr ? 'شكل الأنميشن' : 'Animation Style'}</span>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => setReplayKey((k) => k + 1)}
+                          className={`inline-flex items-center gap-1 text-[10px] font-bold ${
+                            isDark
+                              ? 'text-[#8899FF] hover:text-white'
+                              : 'text-[#0000FF] hover:underline'
+                          }`}
+                        >
+                          <RotateCcw className="h-2.5 w-2.5" />
+                          <span>{isAr ? 'معاينة' : 'Replay'}</span>
+                        </button>
+                      </div>
+
+                      <div className="grid grid-cols-2 gap-2">
+                        {FOOTER_ANIMATION_OPTIONS.map((opt) => {
+                          const selected =
+                            (activeConfig.footerAnimation || 'shimmer') === opt.id;
+                          return (
+                            <button
+                              key={opt.id}
+                              type="button"
+                              onClick={() => {
+                                setActiveConfig((prev) => ({
+                                  ...prev,
+                                  showFooter: true,
+                                  footerAnimation: opt.id,
+                                }));
+                                setReplayKey((k) => k + 1);
+                              }}
+                              className={`rounded-xl border p-2.5 text-start transition ${
+                                selected
+                                  ? 'border-[#0000FF] bg-[#0000FF]/12 ring-1 ring-[#0000FF]/40'
+                                  : isDark
+                                  ? 'border-white/[0.07] bg-[#0D0E13] hover:border-white/20'
+                                  : 'border-slate-200 bg-slate-50/70 hover:border-slate-300'
+                              }`}
+                            >
+                              <div className="flex items-center justify-between gap-1">
+                                <span className="truncate text-[11.5px] font-bold">
+                                  {isAr ? opt.labelAr : opt.labelEn}
+                                </span>
+                                {selected && (
+                                  <Check className="h-3 w-3 shrink-0 text-[#0000FF]" />
+                                )}
+                              </div>
+                              <div className={`mt-0.5 truncate text-[10px] ${mutedText}`}>
+                                {isAr ? opt.descAr : opt.descEn}
+                              </div>
+                            </button>
+                          );
+                        })}
+                      </div>
+                    </div>
+                  </div>
+                </div>
+              )}
             </aside>
           </div>
         ) : section === 'info-data' ? (

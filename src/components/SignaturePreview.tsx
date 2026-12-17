@@ -214,6 +214,8 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
       <img
         src={config.avatarUrl}
         alt={config.fullName}
+        referrerPolicy="no-referrer"
+        crossOrigin="anonymous"
         className="h-full w-full object-cover"
       />
     ) : (
@@ -455,6 +457,857 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
 
   // Template-specific layouts
   const renderSignatureCore = () => {
+    if (config.template === 'swiss-grotesk') {
+      const cardBg = config.cardBgColor || '#E7E7E5';
+      const ink = config.cardTextColor || '#1C1C1C';
+      const cardBorder = `${ink}1F`;
+
+      return (
+        <div
+          key={`swiss-grotesk-${replayKey}`}
+          className="ce-card-in relative overflow-hidden rounded-[14px] border"
+          style={{
+            backgroundColor: cardBg,
+            borderColor: cardBorder,
+            padding: compact ? '16px 16px 15px' : '24px 26px 22px',
+          }}
+        >
+          {/* HERO TYPOGRAPHIC STATEMENT: Oversized Bold Name + Underlined Email */}
+          <div>
+            {config.fullName?.trim() && (
+              <div className="flex items-center">
+                <span
+                  className="ce-name-wipe truncate font-bold tracking-[-0.04em]"
+                  style={{
+                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                    fontSize: compact ? '25px' : '37px',
+                    lineHeight: 1.04,
+                    color: ink,
+                  }}
+                >
+                  {config.fullName}
+                </span>
+                {verifiedBadgeEl}
+              </div>
+            )}
+
+            {config.email?.trim() && (
+              <div className="ce-line-in mt-1.5" style={{ animationDelay: '240ms' }}>
+                <a
+                  href={`mailto:${config.email.trim()}`}
+                  className="inline-block max-w-full truncate font-semibold tracking-[-0.025em] underline decoration-[1.8px] underline-offset-[4px] transition hover:opacity-75"
+                  style={{
+                    fontFamily: "'Plus Jakarta Sans', 'Inter', sans-serif",
+                    fontSize: compact ? '13.5px' : '18px',
+                    lineHeight: 1.25,
+                    color: ink,
+                  }}
+                >
+                  {config.email.trim()}
+                </a>
+              </div>
+            )}
+          </div>
+
+          {/* BOTTOM ROW: Architectural 2-Column Info Grid (Left) + Bold Brutalist ↘ Arrow (Right) */}
+          <div className={`flex items-end justify-between gap-4 ${compact ? 'mt-4' : 'mt-6'}`}>
+            <div className="min-w-0 flex-1 space-y-3">
+              {(config.jobTitle?.trim() || config.phone?.trim()) && (
+                <div
+                  className={`ce-line-in grid gap-x-6 gap-y-2 ${
+                    compact ? 'grid-cols-1' : 'grid-cols-2 max-w-[360px]'
+                  }`}
+                  style={{ animationDelay: '340ms' }}
+                >
+                  {config.jobTitle?.trim() && (
+                    <div className="min-w-0">
+                      <div
+                        className="text-[10px] font-bold tracking-[-0.01em]"
+                        style={{ color: ink }}
+                      >
+                        Role :
+                      </div>
+                      <div
+                        className="mt-0.5 truncate text-[11px] font-normal opacity-80"
+                        style={{ color: ink }}
+                      >
+                        {config.jobTitle.trim()}
+                      </div>
+                    </div>
+                  )}
+
+                  {config.phone?.trim() && (
+                    <div className="min-w-0">
+                      <div
+                        className="text-[10px] font-bold tracking-[-0.01em]"
+                        style={{ color: ink }}
+                      >
+                        Phone Number :
+                      </div>
+                      <a
+                        href={`tel:${config.phone.replace(/\s+/g, '')}`}
+                        dir="ltr"
+                        className="mt-0.5 block truncate text-[11px] font-normal opacity-80 hover:underline"
+                        style={{ color: ink }}
+                      >
+                        {config.phone.trim()}
+                      </a>
+                    </div>
+                  )}
+                </div>
+              )}
+
+              {/* Social Media Row (strictly from Info & Data) */}
+              {enabledSocials.length > 0 && (
+                <div className="ce-line-in" style={{ animationDelay: '440ms' }}>
+                  <div
+                    className="mb-1.5 text-[10px] font-bold tracking-[-0.01em]"
+                    style={{ color: ink }}
+                  >
+                    Social Media :
+                  </div>
+                  <div className="flex flex-wrap items-center gap-1.5">
+                    {enabledSocials.map((soc, idx) => {
+                      const bg =
+                        socialStyle === 'brand'
+                          ? ink
+                          : resolveSocialBg(soc.id);
+                      const fg = socialStyle === 'brand' ? cardBg : '#FFFFFF';
+                      return (
+                        <a
+                          key={`sw-soc-${soc.id}-${replayKey}`}
+                          href={normalizeHref(soc.url)}
+                          target="_blank"
+                          rel="noopener noreferrer"
+                          title={soc.label}
+                          className="ce-icon-in inline-flex h-[22px] w-[22px] items-center justify-center rounded-full transition-transform hover:scale-110"
+                          style={{
+                            background: bg,
+                            color: fg,
+                            animationDelay: `${460 + idx * 55}ms`,
+                          }}
+                        >
+                          <span className="inline-flex scale-[0.8] items-center justify-center">
+                            {renderSocialGlyph(soc.id)}
+                          </span>
+                        </a>
+                      );
+                    })}
+                  </div>
+                </div>
+              )}
+
+              {customLinksEl}
+            </div>
+
+            {/* Iconic Oversized Brutalist South-East Arrow (↘) */}
+            <svg
+              aria-hidden="true"
+              viewBox="0 0 64 64"
+              fill="none"
+              className={`ce-logo-in shrink-0 ${compact ? 'h-9 w-9' : 'h-12 w-12'}`}
+              style={{ color: ink, animationDelay: '420ms' }}
+            >
+              <path
+                d="M12 12 L52 52 M52 16 L52 52 L16 52"
+                stroke="currentColor"
+                strokeWidth="10"
+                strokeLinecap="square"
+                strokeLinejoin="miter"
+              />
+            </svg>
+          </div>
+        </div>
+      );
+    }
+
+    if (config.template === 'editorial-studio') {
+      const cardBorder = darkInbox ? 'rgba(255,255,255,0.1)' : '#E2E5EC';
+      const cardBg = darkInbox
+        ? 'linear-gradient(128deg, #191B22 0%, #12141A 58%, #0C0D12 100%)'
+        : 'linear-gradient(128deg, #F6F7F9 0%, #ECEFF3 58%, #DFE3EA 100%)';
+      const primaryInk = darkInbox ? '#F8FAFC' : '#111317';
+      const secondarySerifInk = darkInbox ? '#848C9D' : '#8D939E';
+      const subInk = darkInbox ? '#A1A8B8' : '#525866';
+      const companyText = config.company?.trim() || config.logoText?.trim() || '';
+      const glassHref =
+        enabledCustomLinks[0]?.url
+          ? normalizeHref(enabledCustomLinks[0].url)
+          : config.email?.trim()
+          ? `mailto:${config.email.trim()}`
+          : '#';
+      const showGlassCard = Boolean(
+        (config.showLogo && config.logoUrl) ||
+          companyText ||
+          config.email?.trim() ||
+          config.jobTitle?.trim()
+      );
+      const glassTitle = companyText || config.fullName?.trim() || '';
+      const glassSub = companyText
+        ? config.jobTitle?.trim() || config.email?.trim() || ''
+        : config.email?.trim() || '';
+
+      return (
+        <div
+          key={`editorial-studio-${replayKey}`}
+          className="ce-card-in relative overflow-hidden rounded-[18px] border"
+          style={{
+            borderColor: cardBorder,
+            background: cardBg,
+            boxShadow: darkInbox
+              ? '0 14px 34px rgba(0,0,0,0.45)'
+              : '0 10px 28px rgba(17,19,23,0.07)',
+          }}
+        >
+          <div className="relative flex min-h-[168px] items-stretch">
+            {/* LEFT: Two-Tone Editorial Serif + Glossy Black & Frosted Action Pills + Socials */}
+            <div
+              className={`relative z-10 flex min-w-0 flex-1 flex-col justify-between ${
+                compact ? 'px-3.5 py-3.5' : 'px-6 py-5'
+              }`}
+            >
+              <div>
+                {/* Line 1: Rich Black Editorial Serif — Full Name */}
+                {config.fullName?.trim() && (
+                  <div className="flex items-center">
+                    <span
+                      className="ce-name-wipe truncate font-bold tracking-[-0.025em]"
+                      style={{
+                        fontFamily: "'Playfair Display', Georgia, serif",
+                        fontSize: compact ? '19px' : '25px',
+                        lineHeight: 1.1,
+                        color: primaryInk,
+                      }}
+                    >
+                      {config.fullName}
+                    </span>
+                    {verifiedBadgeEl}
+                  </div>
+                )}
+
+                {/* Line 2: Muted Silver-Gray Editorial Serif — Job Title */}
+                {config.jobTitle?.trim() && (
+                  <div
+                    className="ce-line-in mt-0.5 truncate font-bold tracking-[-0.02em]"
+                    style={{
+                      fontFamily: "'Playfair Display', Georgia, serif",
+                      fontSize: compact ? '16px' : '21px',
+                      lineHeight: 1.15,
+                      color: secondarySerifInk,
+                      animationDelay: '240ms',
+                    }}
+                  >
+                    {config.jobTitle}
+                  </div>
+                )}
+
+                {/* Clean Modern Sans Company Sub-line */}
+                {companyText && (
+                  <div
+                    className="ce-line-in mt-1.5 truncate font-medium"
+                    style={{
+                      fontSize: compact ? '10.5px' : '11.5px',
+                      color: subInk,
+                      animationDelay: '320ms',
+                    }}
+                  >
+                    {companyText}
+                  </div>
+                )}
+
+                {/* Dual Signature Tactile Action Pills (Glossy Black Email + Frosted Outlined Phone) */}
+                {(config.email?.trim() || config.phone?.trim()) && (
+                  <div
+                    className="ce-line-in mt-3.5 flex flex-wrap items-center gap-2"
+                    style={{ animationDelay: '400ms' }}
+                  >
+                    {config.email?.trim() && (
+                      <a
+                        href={`mailto:${config.email.trim()}`}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-[9px] px-3 py-[6px] text-[10.5px] font-semibold transition hover:opacity-90"
+                        style={{
+                          background: darkInbox
+                            ? 'linear-gradient(180deg, #FFFFFF 0%, #E5E7EB 100%)'
+                            : 'linear-gradient(180deg, #272A34 0%, #0E1015 100%)',
+                          color: darkInbox ? '#111317' : '#FFFFFF',
+                          boxShadow: darkInbox
+                            ? '0 4px 12px rgba(0,0,0,0.35)'
+                            : '0 6px 14px rgba(17,19,23,0.22), inset 0 1px 0 rgba(255,255,255,0.22)',
+                        }}
+                      >
+                        <Mail className="h-3 w-3 shrink-0 opacity-85" />
+                        <span className="truncate">{config.email.trim()}</span>
+                      </a>
+                    )}
+
+                    {config.phone?.trim() && (
+                      <a
+                        href={`tel:${config.phone.replace(/\s+/g, '')}`}
+                        className="inline-flex max-w-full items-center gap-1.5 rounded-[9px] border px-3 py-[5.5px] text-[10.5px] font-medium transition hover:opacity-85"
+                        style={{
+                          borderColor: darkInbox ? 'rgba(255,255,255,0.16)' : '#CFD5DF',
+                          backgroundColor: darkInbox
+                            ? 'rgba(255,255,255,0.06)'
+                            : 'rgba(255,255,255,0.62)',
+                          color: primaryInk,
+                        }}
+                      >
+                        <Phone className="h-3 w-3 shrink-0 opacity-75" />
+                        <span dir="ltr" className="truncate">
+                          {config.phone.trim()}
+                        </span>
+                      </a>
+                    )}
+                  </div>
+                )}
+              </div>
+
+              {/* Bottom-Left Social Icons & Custom Links (strictly from Info & Data) */}
+              {(enabledSocials.length > 0 || enabledCustomLinks.length > 0) && (
+                <div className="mt-3.5">
+                  {enabledSocials.length > 0 && (
+                    <div className="flex flex-wrap items-center gap-1.5">
+                      {enabledSocials.map((soc, idx) => {
+                        const isBrand = socialStyle === 'brand';
+                        const bg = isBrand
+                          ? darkInbox
+                            ? 'rgba(255,255,255,0.1)'
+                            : '#111317'
+                          : resolveSocialBg(soc.id);
+                        return (
+                          <a
+                            key={`ed-st-soc-${soc.id}-${replayKey}`}
+                            href={normalizeHref(soc.url)}
+                            target="_blank"
+                            rel="noopener noreferrer"
+                            title={soc.label}
+                            className="ce-icon-in inline-flex h-[24px] w-[24px] items-center justify-center rounded-full text-white shadow-2xs transition-transform hover:scale-110"
+                            style={{
+                              background: bg,
+                              animationDelay: `${520 + idx * 55}ms`,
+                            }}
+                          >
+                            <span className="inline-flex scale-[0.84] items-center justify-center">
+                              {renderSocialGlyph(soc.id)}
+                            </span>
+                          </a>
+                        );
+                      })}
+                    </div>
+                  )}
+                  {customLinksEl}
+                </div>
+              )}
+            </div>
+
+            {/* RIGHT: Full-Bleed High-Contrast B&W Editorial Portrait + Floating Frosted Dark Glass Overlay */}
+            {(config.showAvatar || showGlassCard) && (
+              <div
+                className={`relative shrink-0 self-stretch overflow-hidden ${
+                  compact ? 'w-[122px]' : 'w-[196px]'
+                }`}
+              >
+                {config.showAvatar && (
+                  <div
+                    className={`ce-portrait-reveal ce-single-sheen h-full w-full ${
+                      config.avatarShape === 'rounded'
+                        ? 'p-2.5'
+                        : config.avatarShape === 'circle'
+                        ? 'flex items-center justify-center p-3'
+                        : ''
+                    }`}
+                  >
+                    {config.avatarUrl ? (
+                      <img
+                        src={config.avatarUrl}
+                        alt={config.fullName}
+                        referrerPolicy="no-referrer"
+                        crossOrigin="anonymous"
+                        className={
+                          config.avatarShape === 'circle'
+                            ? `${
+                                compact ? 'h-[92px] w-[92px]' : 'h-[126px] w-[126px]'
+                              } rounded-full object-cover object-top shadow-md`
+                            : config.avatarShape === 'rounded'
+                            ? 'h-full w-full rounded-2xl object-cover object-top shadow-md'
+                            : 'h-full w-full object-cover object-top'
+                        }
+                        style={{
+                          filter: 'grayscale(100%) contrast(1.08)',
+                          ...(config.avatarShape === 'square'
+                            ? {
+                                WebkitMaskImage:
+                                  'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 16%, #000 32%)',
+                                maskImage:
+                                  'linear-gradient(to right, transparent 0%, rgba(0,0,0,0.85) 16%, #000 32%)',
+                              }
+                            : {}),
+                        }}
+                      />
+                    ) : (
+                      <div
+                        className={`flex items-center justify-center font-extrabold tracking-tight ${
+                          config.avatarShape === 'circle'
+                            ? `${
+                                compact ? 'h-[92px] w-[92px]' : 'h-[126px] w-[126px]'
+                              } rounded-full`
+                            : config.avatarShape === 'rounded'
+                            ? 'h-full w-full rounded-2xl'
+                            : 'h-full w-full'
+                        }`}
+                        style={{
+                          background: darkInbox
+                            ? 'linear-gradient(160deg, #272B36 0%, #14161D 100%)'
+                            : 'linear-gradient(160deg, #D5DAE3 0%, #B8C0CE 100%)',
+                          color: darkInbox ? '#94A3B8' : '#334155',
+                          fontSize: compact ? 28 : 38,
+                        }}
+                      >
+                        {avatarInitials}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                {/* Floating Translucent Frosted Dark Glass Overlay Card (matching reference bottom-right!) */}
+                {showGlassCard && (
+                  <a
+                    href={glassHref}
+                    target={glassHref.startsWith('http') ? '_blank' : undefined}
+                    rel={glassHref.startsWith('http') ? 'noopener noreferrer' : undefined}
+                    className={`ce-logo-in absolute bottom-2.5 right-2.5 left-2 z-20 flex items-center justify-between gap-2 rounded-xl border border-white/20 px-2.5 py-2 text-white backdrop-blur-md transition hover:bg-[#14161D]/85 ${
+                      compact ? 'px-2 py-1.5' : 'px-3 py-2.5'
+                    }`}
+                    style={{
+                      background:
+                        'linear-gradient(135deg, rgba(24,26,33,0.74) 0%, rgba(15,17,22,0.84) 100%)',
+                      boxShadow:
+                        '0 10px 24px rgba(0,0,0,0.28), inset 0 1px 0 rgba(255,255,255,0.18)',
+                      animationDelay: '480ms',
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      {config.showLogo && config.logoUrl ? (
+                        <img
+                          src={config.logoUrl}
+                          alt={companyText || config.fullName}
+                          referrerPolicy="no-referrer"
+                          crossOrigin="anonymous"
+                          className="mb-1 h-4 max-w-[82px] object-contain brightness-0 invert"
+                        />
+                      ) : null}
+                      {glassTitle && (
+                        <div
+                          className={`truncate font-semibold tracking-tight text-white ${
+                            compact ? 'text-[9.5px]' : 'text-[11px]'
+                          }`}
+                        >
+                          {glassTitle}
+                        </div>
+                      )}
+                      {glassSub && (
+                        <div
+                          className={`mt-0.5 truncate text-white/70 ${
+                            compact ? 'text-[8px]' : 'text-[9.5px]'
+                          }`}
+                        >
+                          {glassSub}
+                        </div>
+                      )}
+                    </div>
+
+                    {/* Crisp White Rounded-Square Arrow Button */}
+                    <span
+                      className={`flex shrink-0 items-center justify-center rounded-[8px] bg-white text-[#111317] shadow-sm ${
+                        compact ? 'h-5.5 w-5.5' : 'h-7 w-7'
+                      }`}
+                    >
+                      <ArrowUpRight className={compact ? 'h-3 w-3' : 'h-3.5 w-3.5'} />
+                    </span>
+                  </a>
+                )}
+              </div>
+            )}
+          </div>
+        </div>
+      );
+    }
+
+    if (config.template === 'sovereign-ministry') {
+      const cardBorder = darkInbox ? 'rgba(200,162,78,0.24)' : '#E5DEC9';
+      const cardSurface = darkInbox ? '#101514' : '#FFFFFF';
+      const titleInk = darkInbox ? '#F8FAFC' : '#0A2622';
+      const roleGold = darkInbox ? '#E8CA7A' : '#9A7426';
+      const subInk = darkInbox ? '#94A3B8' : '#52605D';
+      const hairline = darkInbox ? 'rgba(200,162,78,0.22)' : '#E5DEC9';
+      const emblemLabel =
+        config.company?.trim() || config.logoText?.trim() || '';
+      const portraitPx = compact ? 42 : 52;
+      const shapeCls = getShapeClass(config.avatarShape);
+
+      return (
+        <div
+          key={`sovereign-ministry-${replayKey}`}
+          className="ce-card-in relative overflow-hidden rounded-[14px] border"
+          style={{
+            borderColor: cardBorder,
+            backgroundColor: cardSurface,
+            boxShadow: darkInbox
+              ? '0 10px 28px rgba(0,0,0,0.42)'
+              : '0 8px 24px rgba(10,38,34,0.06)',
+          }}
+        >
+          {/* Top Metallic Sovereign Gold-Emerald Ribbon */}
+          <div
+            className="ce-bar-draw h-[3.5px] w-full"
+            style={{
+              background:
+                'linear-gradient(90deg, #07221E 0%, #C8A24E 34%, #F3DC9B 50%, #C8A24E 66%, #07221E 100%)',
+              animationDelay: '120ms',
+            }}
+          />
+
+          <div className="flex items-stretch">
+            {/* LEFT: Sovereign Emerald-Obsidian Emblem Vault */}
+            <div
+              className={`relative flex shrink-0 flex-col items-center justify-center overflow-hidden text-center ${
+                compact ? 'w-[104px] px-2.5 py-3.5' : 'w-[144px] px-3.5 py-4'
+              }`}
+              style={{
+                background:
+                  'linear-gradient(158deg, #0E3832 0%, #07221E 54%, #041311 100%)',
+              }}
+            >
+              {/* Subtle Architectural Gold Corner Brackets */}
+              <span className="pointer-events-none absolute left-2 top-2 h-2.5 w-2.5 border-l border-t border-[#C8A24E]/45" />
+              <span className="pointer-events-none absolute right-2 top-2 h-2.5 w-2.5 border-r border-t border-[#C8A24E]/45" />
+              <span className="pointer-events-none absolute bottom-2 left-2 h-2.5 w-2.5 border-b border-l border-[#C8A24E]/45" />
+              <span className="pointer-events-none absolute bottom-2 right-2 h-2.5 w-2.5 border-b border-r border-[#C8A24E]/45" />
+
+              {/* Faint 8-Point Geometric Star (Rub el Hizb) Watermark */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 120 120"
+                className="pointer-events-none absolute h-[132px] w-[132px] opacity-[0.075]"
+                fill="none"
+              >
+                <rect
+                  x="26"
+                  y="26"
+                  width="68"
+                  height="68"
+                  stroke="#F3DC9B"
+                  strokeWidth="1.2"
+                />
+                <rect
+                  x="26"
+                  y="26"
+                  width="68"
+                  height="68"
+                  transform="rotate(45 60 60)"
+                  stroke="#F3DC9B"
+                  strokeWidth="1.2"
+                />
+                <circle cx="60" cy="60" r="22" stroke="#C8A24E" strokeWidth="1" />
+              </svg>
+
+              {/* Coat-of-Arms / Ministry Emblem Medallion */}
+              <div
+                className={`ce-logo-in ce-single-sheen relative z-10 flex items-center justify-center rounded-full ${
+                  compact ? 'h-[54px] w-[54px]' : 'h-[70px] w-[70px]'
+                }`}
+                style={{
+                  background:
+                    'radial-gradient(circle at 35% 28%, rgba(243,220,155,0.16) 0%, rgba(7,34,30,0.88) 72%)',
+                  border: '1.5px solid rgba(200,162,78,0.68)',
+                  boxShadow:
+                    '0 0 0 3px rgba(200,162,78,0.13), inset 0 1px 6px rgba(243,220,155,0.14)',
+                  animationDelay: '180ms',
+                }}
+              >
+                {config.logoUrl ? (
+                  <img
+                    src={config.logoUrl}
+                    alt={emblemLabel}
+                    referrerPolicy="no-referrer"
+                    crossOrigin="anonymous"
+                    className={`${
+                      compact ? 'h-[36px] w-[36px]' : 'h-[48px] w-[48px]'
+                    } object-contain drop-shadow-[0_1px_4px_rgba(0,0,0,0.35)]`}
+                  />
+                ) : (
+                  /* Bespoke Sovereign Geometric Star & Shield Crest */
+                  <svg
+                    viewBox="0 0 64 64"
+                    className={compact ? 'h-9 w-9' : 'h-12 w-12'}
+                    fill="none"
+                  >
+                    <defs>
+                      <linearGradient id="sovGoldGrad" x1="0" y1="0" x2="64" y2="64">
+                        <stop offset="0%" stopColor="#F6E3AA" />
+                        <stop offset="50%" stopColor="#C8A24E" />
+                        <stop offset="100%" stopColor="#9E792D" />
+                      </linearGradient>
+                    </defs>
+                    {/* 8-Point Star Outer Frame */}
+                    <rect
+                      x="15"
+                      y="15"
+                      width="34"
+                      height="34"
+                      rx="2"
+                      stroke="url(#sovGoldGrad)"
+                      strokeWidth="1.4"
+                      opacity="0.72"
+                    />
+                    <rect
+                      x="15"
+                      y="15"
+                      width="34"
+                      height="34"
+                      rx="2"
+                      transform="rotate(45 32 32)"
+                      stroke="url(#sovGoldGrad)"
+                      strokeWidth="1.4"
+                      opacity="0.72"
+                    />
+                    {/* Heraldic Center Shield */}
+                    <path
+                      d="M32 16 L43 20.5 V31.5 C43 39.2 38.2 44.6 32 47.5 C25.8 44.6 21 39.2 21 31.5 V20.5 L32 16 Z"
+                      fill="rgba(200,162,78,0.14)"
+                      stroke="url(#sovGoldGrad)"
+                      strokeWidth="1.6"
+                    />
+                    {/* Inner Sovereign Pillar / Emblem */}
+                    <path
+                      d="M32 22.5 L35.2 28.5 L32 39.5 L28.8 28.5 Z"
+                      fill="url(#sovGoldGrad)"
+                    />
+                    <circle cx="32" cy="12" r="1.8" fill="#F3DC9B" />
+                  </svg>
+                )}
+              </div>
+
+              {/* Ministry / Entity Nameplate (strictly from Info & Data) */}
+              {emblemLabel && (
+                <div
+                  className="ce-line-in relative z-10 mt-2.5 w-full"
+                  style={{ animationDelay: '320ms' }}
+                >
+                  <div
+                    className={`line-clamp-2 font-bold uppercase tracking-[0.1em] text-[#F1DA97] ${
+                      compact ? 'text-[8.5px] leading-[1.25]' : 'text-[9.5px] leading-[1.3]'
+                    }`}
+                  >
+                    {emblemLabel}
+                  </div>
+                </div>
+              )}
+            </div>
+
+            {/* Vertical Metallic Gold Divider Seam */}
+            <div
+              className="w-[1.5px] shrink-0"
+              style={{
+                background:
+                  'linear-gradient(180deg, rgba(200,162,78,0.18) 0%, #C8A24E 50%, rgba(200,162,78,0.18) 100%)',
+              }}
+            />
+
+            {/* RIGHT: Executive Protocol Body */}
+            <div
+              className={`relative min-w-0 flex-1 overflow-hidden ${
+                compact ? 'px-3 py-3' : 'px-5 py-4'
+              }`}
+            >
+              {/* Faint Executive Corner Watermark */}
+              <svg
+                aria-hidden="true"
+                viewBox="0 0 90 90"
+                className="pointer-events-none absolute -right-4 -top-4 h-24 w-24 opacity-[0.04]"
+                fill="none"
+              >
+                <rect x="18" y="18" width="54" height="54" stroke="#C8A24E" strokeWidth="1.5" />
+                <rect
+                  x="18"
+                  y="18"
+                  width="54"
+                  height="54"
+                  transform="rotate(45 45 45)"
+                  stroke="#C8A24E"
+                  strokeWidth="1.5"
+                />
+              </svg>
+
+              {/* Top Identity Row: Optional Portrait + Name & Official Role */}
+              <div className={`relative z-10 flex items-center ${compact ? 'gap-2.5' : 'gap-3.5'}`}>
+                {config.showAvatar && (
+                  <div
+                    className={`ce-portrait-reveal ce-single-sheen relative shrink-0 overflow-hidden ${shapeCls}`}
+                    style={{
+                      width: portraitPx,
+                      height: portraitPx,
+                      border: '1.5px solid #C8A24E',
+                      boxShadow: darkInbox
+                        ? '0 0 0 2px rgba(200,162,78,0.16)'
+                        : '0 2px 10px rgba(10,38,34,0.12)',
+                      backgroundColor: darkInbox ? '#162421' : '#F3F0E6',
+                    }}
+                  >
+                    {config.avatarUrl ? (
+                      <img
+                        src={config.avatarUrl}
+                        alt={config.fullName}
+                        referrerPolicy="no-referrer"
+                        crossOrigin="anonymous"
+                        className="h-full w-full object-cover object-top"
+                      />
+                    ) : (
+                      <div
+                        className="flex h-full w-full items-center justify-center font-extrabold tracking-tight"
+                        style={{
+                          color: darkInbox ? '#EED38B' : '#0A2622',
+                          fontSize: Math.round(portraitPx * 0.36),
+                        }}
+                      >
+                        {avatarInitials}
+                      </div>
+                    )}
+                  </div>
+                )}
+
+                <div className="min-w-0 flex-1">
+                  <div className="flex items-center">
+                    <span
+                      className="ce-name-wipe truncate font-extrabold tracking-[-0.015em]"
+                      style={{
+                        fontSize: `${compact ? config.fontSize + 2 : config.fontSize + 4}px`,
+                        lineHeight: 1.2,
+                        color: titleInk,
+                      }}
+                    >
+                      {config.fullName}
+                    </span>
+                    {verifiedBadgeEl}
+                  </div>
+                  {config.jobTitle?.trim() && (
+                    <div
+                      className="ce-line-in mt-0.5 flex flex-wrap items-center gap-x-1.5 gap-y-0.5"
+                      style={{ animationDelay: '300ms' }}
+                    >
+                      <span
+                        className="font-bold tracking-[0.01em]"
+                        style={{
+                          fontSize: `${compact ? config.fontSize - 1.5 : config.fontSize - 0.5}px`,
+                          color: roleGold,
+                        }}
+                      >
+                        {config.jobTitle}
+                      </span>
+                    </div>
+                  )}
+                </div>
+              </div>
+
+              {/* Architectural Gold Protocol Divider */}
+              {config.showDivider && (
+                <div
+                  className="ce-bar-draw relative z-10 my-2.5 flex items-center"
+                  style={{ animationDelay: '340ms' }}
+                >
+                  <span className="h-[2px] w-9 rounded-full bg-[#C8A24E]" />
+                  <span className="h-[1px] flex-1" style={{ backgroundColor: hairline }} />
+                </div>
+              )}
+
+              {/* Contact Details (strictly from Info & Data: Email & Phone) */}
+              {(config.email?.trim() || config.phone?.trim()) && (
+                <div
+                  className="ce-line-in relative z-10 flex flex-wrap items-center gap-x-4 gap-y-1.5"
+                  style={{
+                    fontSize: `${compact ? config.fontSize - 2 : config.fontSize - 1.5}px`,
+                    color: subInk,
+                    animationDelay: '440ms',
+                  }}
+                >
+                  {config.email?.trim() && (
+                    <a
+                      href={`mailto:${config.email}`}
+                      className="inline-flex min-w-0 items-center gap-1.5 transition hover:opacity-80"
+                      style={{ color: titleInk }}
+                    >
+                      <span
+                        className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: darkInbox ? 'rgba(200,162,78,0.16)' : '#0B2E29',
+                          color: '#EED38B',
+                        }}
+                      >
+                        <Mail className="h-2.5 w-2.5" />
+                      </span>
+                      <span className="truncate font-medium">{config.email}</span>
+                    </a>
+                  )}
+                  {config.phone?.trim() && (
+                    <a
+                      href={`tel:${config.phone}`}
+                      className="inline-flex min-w-0 items-center gap-1.5 transition hover:opacity-80"
+                      style={{ color: subInk }}
+                    >
+                      <span
+                        className="flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-full"
+                        style={{
+                          backgroundColor: darkInbox ? 'rgba(200,162,78,0.16)' : '#0B2E29',
+                          color: '#EED38B',
+                        }}
+                      >
+                        <Phone className="h-2.5 w-2.5" />
+                      </span>
+                      <span className="truncate" dir="ltr">
+                        {config.phone}
+                      </span>
+                    </a>
+                  )}
+                </div>
+              )}
+
+              {/* Official Social Channels & E-Services Custom Links */}
+              {(enabledSocials.length > 0 || enabledCustomLinks.length > 0) && (
+                <div className="relative z-10 mt-2.5 flex flex-wrap items-center gap-1.5">
+                  {enabledSocials.map((s, idx) => (
+                    <a
+                      key={`${s.id}-${replayKey}`}
+                      href={s.url}
+                      target="_blank"
+                      rel="noopener noreferrer"
+                      title={s.label}
+                      className="ce-icon-in inline-flex h-[25px] w-[25px] items-center justify-center rounded-full text-white shadow-xs transition-transform hover:scale-110"
+                      style={{
+                        background:
+                          socialStyle === 'brand'
+                            ? '#0B2E29'
+                            : resolveSocialBg(s.id),
+                        border:
+                          socialStyle === 'brand'
+                            ? '1px solid rgba(200,162,78,0.45)'
+                            : undefined,
+                        color: socialStyle === 'brand' ? '#F0D994' : '#FFFFFF',
+                        animationDelay: `${520 + idx * 60}ms`,
+                      }}
+                    >
+                      {renderSocialGlyph(s.id)}
+                    </a>
+                  ))}
+                </div>
+              )}
+
+              {customLinksEl}
+            </div>
+          </div>
+        </div>
+      );
+    }
+
     if (config.template === 'fintech-pill') {
       const cardBorder = darkInbox ? 'rgba(255,255,255,0.1)' : '#ECEEF2';
       const cardSurface = darkInbox ? '#11131A' : '#FFFFFF';
@@ -501,6 +1354,8 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                   <img
                     src={config.avatarUrl}
                     alt={config.fullName}
+                    referrerPolicy="no-referrer"
+                    crossOrigin="anonymous"
                     className="h-full w-full object-cover object-top"
                   />
                 ) : (
@@ -621,24 +1476,6 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                     </span>
                   </a>
                 )}
-
-                {config.website && (
-                  <a
-                    href={normalizeHref(config.website)}
-                    target="_blank"
-                    rel="noopener noreferrer"
-                    className="anim-min-web inline-flex items-center gap-2 font-medium transition hover:opacity-80"
-                    style={{ color: contactInk }}
-                  >
-                    <span
-                      className="inline-flex h-6 w-6 shrink-0 items-center justify-center rounded-full"
-                      style={{ backgroundColor: mintBg, color: mintIconInk }}
-                    >
-                      <Globe className="h-3.5 w-3.5 stroke-[2.2]" />
-                    </span>
-                    <span className="truncate">{config.website}</span>
-                  </a>
-                )}
               </div>
 
               {/* Synced Social Icons & Custom Links (from Info & Data) */}
@@ -695,7 +1532,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
       const ruleColor = darkInbox ? 'rgba(255,255,255,0.28)' : '#9CA3AF';
       const pillBorder = darkInbox ? 'rgba(255,255,255,0.24)' : '#9CA3AF';
       const firstName =
-        (config.fullName || 'Eliot').trim().split(/\s+/).filter(Boolean)[0] || 'Signature';
+        (config.fullName || '').trim().split(/\s+/).filter(Boolean)[0] || '';
 
       const infoLines = [
         config.jobTitle?.trim(),
@@ -746,7 +1583,7 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                   lineHeight: 1.12,
                 }}
               >
-                <span className="anim-min-name">{config.fullName || 'Eliot Elder'}</span>
+                <span className="anim-min-name">{config.fullName}</span>
                 {config.showVerifiedBadge && (
                   <span
                     title="Verified"
@@ -807,6 +1644,8 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                     <img
                       src={config.avatarUrl}
                       alt={config.fullName}
+                      referrerPolicy="no-referrer"
+                      crossOrigin="anonymous"
                       className="h-full w-full object-cover object-top"
                       style={{
                         filter: 'grayscale(100%) contrast(1.06)',
@@ -959,37 +1798,39 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                   })()}
                 </svg>
 
-                {/* Handwritten Cursive Signature + Curved Ink Underline */}
-                <div className="flex flex-col items-end leading-none">
-                  <span
-                    className="anim-handwrite inline-block font-bold"
-                    style={{
-                      fontFamily: "'Caveat', cursive",
-                      fontSize: compact ? '20px' : '22px',
-                      color: monoInk,
-                      lineHeight: 0.9,
-                    }}
-                  >
-                    {firstName}
-                  </span>
-                  <svg
-                    width="44"
-                    height="6"
-                    viewBox="0 0 44 6"
-                    fill="none"
-                    className="-mt-0.5 overflow-visible"
-                    aria-hidden="true"
-                  >
-                    <path
-                      d="M2 4.5 C 14 1.5, 30 1.2, 42 3.2"
-                      stroke={monoInk}
-                      strokeWidth="1.25"
-                      strokeLinecap="round"
-                      className="anim-stroke-draw"
-                      opacity="0.78"
-                    />
-                  </svg>
-                </div>
+                {/* Handwritten Cursive Signature + Curved Ink Underline (strictly from Full Name) */}
+                {firstName && (
+                  <div className="flex flex-col items-end leading-none">
+                    <span
+                      className="anim-handwrite inline-block font-bold"
+                      style={{
+                        fontFamily: "'Caveat', cursive",
+                        fontSize: compact ? '20px' : '22px',
+                        color: monoInk,
+                        lineHeight: 0.9,
+                      }}
+                    >
+                      {firstName}
+                    </span>
+                    <svg
+                      width="44"
+                      height="6"
+                      viewBox="0 0 44 6"
+                      fill="none"
+                      className="-mt-0.5 overflow-visible"
+                      aria-hidden="true"
+                    >
+                      <path
+                        d="M2 4.5 C 14 1.5, 30 1.2, 42 3.2"
+                        stroke={monoInk}
+                        strokeWidth="1.25"
+                        strokeLinecap="round"
+                        className="anim-stroke-draw"
+                        opacity="0.78"
+                      />
+                    </svg>
+                  </div>
+                )}
               </div>
             </div>
           </div>
@@ -1144,7 +1985,6 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
               >
                 {config.phone && <div className="anim-min-phone truncate">{config.phone}</div>}
                 {config.email && <div className="anim-min-email truncate">{config.email}</div>}
-                {config.website && <div className="anim-min-web truncate">{config.website}</div>}
               </div>
 
               {/* Footer Social Links synced directly from Info & Data options */}
@@ -1378,27 +2218,6 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
                 )}
               </div>
             )}
-          </div>
-
-          {/* Sent with Custom Esignature Verified Footer */}
-          <div
-            className="ce-line-in flex items-center justify-center gap-1.5 border-t px-3 py-2 text-[11px]"
-            style={{
-              borderColor: cardBorder,
-              backgroundColor: footerBg,
-              color: darkInbox ? '#94A3B8' : '#9CA3AF',
-              animationDelay: '740ms',
-            }}
-          >
-            <span className="inline-flex h-4 w-4 items-center justify-center rounded bg-slate-500/80 text-[8px] font-bold text-white">
-              ≡
-            </span>
-            <span>
-              Sent with <strong style={{ color: darkInbox ? '#E2E8F0' : '#6B7280' }}>Custom Esignature</strong>
-            </span>
-            <span className="inline-flex h-3.5 w-3.5 items-center justify-center rounded-full bg-sky-400 text-[9px] font-bold text-white">
-              ✓
-            </span>
           </div>
         </div>
       );
@@ -1675,19 +2494,139 @@ export const SignaturePreview: React.FC<SignaturePreviewProps> = ({
     );
   };
 
+  const customFooterEl =
+    config.showFooter && (config.footerText || '').trim().length > 0
+      ? (() => {
+          const footerText = (config.footerText || '').trim();
+          const footerBg = config.footerBgColor || '#0F172A';
+          const footerColor = config.footerTextColor || '#FFFFFF';
+          const footerAnim = config.footerAnimation || 'shimmer';
+          const hasLink = Boolean((config.footerUrl || '').trim());
+
+          const containerAnimClass =
+            footerAnim === 'slide'
+              ? 'ce-footer-slide'
+              : footerAnim === 'shimmer'
+              ? 'ce-footer-shimmer'
+              : footerAnim === 'pulse'
+              ? 'ce-footer-pulse'
+              : '';
+
+          const innerTextNode =
+            footerAnim === 'marquee' ? (
+              <div className="w-full overflow-hidden">
+                <div className="ce-footer-marquee-track">
+                  <span className="pe-8">{footerText}</span>
+                  <span className="pe-8" aria-hidden="true">
+                    {footerText}
+                  </span>
+                </div>
+              </div>
+            ) : footerAnim === 'typewriter' ? (
+              <span className="ce-footer-typewriter">{footerText}</span>
+            ) : (
+              <span>{footerText}</span>
+            );
+
+          const sharedStyle: React.CSSProperties = {
+            backgroundColor: footerBg,
+            color: footerColor,
+            border:
+              footerBg.toLowerCase() === '#ffffff' || footerBg.toLowerCase() === '#fff'
+                ? '1px solid #E2E8F0'
+                : '1px solid rgba(15, 23, 42, 0.08)',
+          };
+
+          const sharedClass = `mt-2.5 flex w-full items-center justify-center rounded-xl px-3.5 py-2.5 text-center text-[11.5px] font-semibold tracking-wide leading-snug transition ${containerAnimClass}`;
+
+          if (hasLink) {
+            return (
+              <a
+                key={`footer-${footerAnim}-${replayKey}`}
+                href={normalizeHref(config.footerUrl || '')}
+                target="_blank"
+                rel="noopener noreferrer"
+                dir="auto"
+                className={`${sharedClass} hover:opacity-95`}
+                style={sharedStyle}
+              >
+                {innerTextNode}
+              </a>
+            );
+          }
+
+          return (
+            <div
+              key={`footer-${footerAnim}-${replayKey}`}
+              dir="auto"
+              className={sharedClass}
+              style={sharedStyle}
+            >
+              {innerTextNode}
+            </div>
+          );
+        })()
+      : null;
+
+  const poweredByUrl =
+    typeof window !== 'undefined'
+      ? `${window.location.origin}${window.location.pathname}#signup`
+      : '#signup';
+
+  const poweredByEl =
+    config.showPoweredBy !== false ? (
+      <div
+        className="ce-line-in mt-2.5 flex items-center justify-between gap-2 rounded-xl border px-3 py-1.5"
+        style={{
+          borderColor: darkInbox ? 'rgba(255,255,255,0.09)' : '#E5E7EB',
+          backgroundColor: darkInbox ? 'rgba(255,255,255,0.03)' : '#F8FAFC',
+          animationDelay: '720ms',
+        }}
+      >
+        <div className="flex min-w-0 items-center gap-1.5 text-[11px]">
+          <span className="flex h-4.5 w-4.5 shrink-0 items-center justify-center rounded-full bg-[#0000FF] text-white">
+            <Sparkles className="h-2.5 w-2.5" />
+          </span>
+          <span style={{ color: darkInbox ? '#94A3B8' : '#64748B' }}>
+            Powered by{' '}
+            <strong
+              className="font-extrabold tracking-tight"
+              style={{ color: darkInbox ? '#F8FAFC' : '#0F172A' }}
+            >
+              CustomEsign
+            </strong>
+          </span>
+        </div>
+
+        <a
+          href={poweredByUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex shrink-0 items-center gap-1 rounded-full bg-[#0000FF] px-2.5 py-1 text-[10.5px] font-bold text-white shadow-xs transition hover:bg-[#0000D6]"
+        >
+          <span>Try Now</span>
+          <ArrowUpRight className="h-3 w-3" />
+        </a>
+      </div>
+    ) : null;
+
+  const templateAnimMode = config.templateAnimation || 'editorial';
+
   const innerContent = (
     <div
-      key={`sig-stage-${config.template}-${replayKey}`}
+      key={`sig-stage-${config.template}-${templateAnimMode}-${replayKey}`}
       style={cssVars}
-      className="ce-card-in w-full text-start"
+      className={`ce-card-in ce-anim-${templateAnimMode} w-full text-start`}
       dir="ltr"
     >
       {renderSignatureCore()}
+      {customFooterEl}
       {config.showDisclaimer && (
         <p className="mt-3 border-t pt-2.5 text-[10px] leading-relaxed" style={{ borderColor: borderCol, color: textMuted }}>
           {config.disclaimerText}
         </p>
       )}
+      {poweredByEl}
     </div>
   );
 

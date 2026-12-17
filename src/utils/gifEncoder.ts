@@ -7,23 +7,34 @@ interface ColorBox {
   colors: number[]; // packed RGB ints
 }
 
-function quantizeMedianCut(rgba: Uint8ClampedArray, maxColors = 255): Uint8Array {
-  // Sample pixels to build a fast color histogram (quantized to 5-bit per channel for speed)
+function quantizeMedianCut(
+  rgbaSamples: Uint8ClampedArray[],
+  maxColors = 254
+): Uint8Array {
+  // High-precision 6-bit per channel histogram across final + mid-fade frames for butter-smooth alpha fades
   const counts = new Map<number, number>();
-  const len = rgba.length;
-  const stride = len > 400_000 ? 16 : 4; // sample every 4th pixel on large frames
 
-  for (let i = 0; i < len; i += stride) {
-    const r = rgba[i] & 0xf8;
-    const g = rgba[i + 1] & 0xf8;
-    const b = rgba[i + 2] & 0xf8;
-    const key = (r << 16) | (g << 8) | b;
-    counts.set(key, (counts.get(key) || 0) + 1);
+  for (let s = 0; s < rgbaSamples.length; s++) {
+    const rgba = rgbaSamples[s];
+    const len = rgba.length;
+    const stride = s === rgbaSamples.length - 1 ? 4 : 16;
+    for (let i = 0; i < len; i += stride) {
+      const r = rgba[i] & 0xfc;
+      const g = rgba[i + 1] & 0xfc;
+      const b = rgba[i + 2] & 0xfc;
+      const key = (r << 16) | (g << 8) | b;
+      counts.set(key, (counts.get(key) || 0) + 1);
+    }
   }
 
-  // Always guarantee pure white and near-black in the palette for crisp text & card edges
-  counts.set(0xf8f8f8, (counts.get(0xf8f8f8) || 0) + 500);
-  counts.set(0x000000, (counts.get(0x000000) || 0) + 500);
+  // Always guarantee crisp pure white, pure black, and smooth neutral grayscale ramp for silky fades
+  const neutralAnchors = [
+    0xfcfcfc, 0xf0f0f0, 0xe4e4e4, 0xd4d4d4, 0xc0c0c0, 0xacacac,
+    0x949494, 0x7c7c7c, 0x606060, 0x444444, 0x282828, 0x000000,
+  ];
+  for (const anchor of neutralAnchors) {
+    counts.set(anchor, (counts.get(anchor) || 0) + 350);
+  }
 
   const uniqueColors = Array.from(counts.keys());
   const boxes: ColorBox[] = [{ colors: uniqueColors }];
@@ -94,38 +105,58 @@ function quantizeMedianCut(rgba: Uint8ClampedArray, maxColors = 255): Uint8Array
       bSum += (c & 0xff) * w;
       total += w;
     }
-    palette[pIdx * 3] = Math.min(255, Math.round(rSum / total) + 3);
-    palette[pIdx * 3 + 1] = Math.min(255, Math.round(gSum / total) + 3);
-    palette[pIdx * 3 + 2] = Math.min(255, Math.round(bSum / total) + 3);
+    const avgR = Math.round(rSum / total);
+    const avgG = Math.round(gSum / total);
+    const avgB = Math.round(bSum / total);
+    palette[pIdx * 3] = avgR === 0 ? 0 : Math.min(255, avgR + 1);
+    palette[pIdx * 3 + 1] = avgG === 0 ? 0 : Math.min(255, avgG + 1);
+    palette[pIdx * 3 + 2] = avgB === 0 ? 0 : Math.min(255, avgB + 1);
     pIdx++;
   }
 
   return palette;
 }
 
-function mapFrameToPalette(rgba: Uint8ClampedArray, palette: Uint8Array): Uint8Array {
+function mapFrameToPalette(
+  rgba: Uint8ClampedArray,
+  palette: Uint8Array,
+  width: number,
+  cache: Int16Array,
+  maxPaletteIndex = 254
+): Uint8Array {
   const pixelCount = rgba.length / 4;
   const indexed = new Uint8Array(pixelCount);
-  const cache = new Int16Array(32768).fill(-1); // 5-5-5 RGB LUT cache
+  // Subtle 2x2 ordered Bayer matrix for photographic portrait smoothness without text noise
+  const bayer = [
+    [-2, 2],
+    [3, -1],
+  ];
 
   for (let i = 0; i < pixelCount; i++) {
     const off = i * 4;
-    const r = rgba[off];
-    const g = rgba[off + 1];
-    const b = rgba[off + 2];
+    const r0 = rgba[off];
+    const g0 = rgba[off + 1];
+    const b0 = rgba[off + 2];
 
-    // Fast path for pure white background
-    if (r >= 252 && g >= 252 && b >= 252) {
+    // Fast path for pure white background (zero dither so card background stays 100% spotless)
+    if (r0 >= 253 && g0 >= 253 && b0 >= 253) {
       indexed[i] = 0;
       continue;
     }
 
-    const key = ((r >> 3) << 10) | ((g >> 3) << 5) | (b >> 3);
+    const x = i % width;
+    const y = (i / width) | 0;
+    const d = bayer[y & 1][x & 1];
+    const r = Math.max(0, Math.min(255, r0 + d));
+    const g = Math.max(0, Math.min(255, g0 + d));
+    const b = Math.max(0, Math.min(255, b0 + d));
+
+    const key = ((r >> 2) << 12) | ((g >> 2) << 6) | (b >> 2);
     let idx = cache[key];
     if (idx === -1) {
       let best = 0;
       let bestDist = Infinity;
-      for (let p = 0; p < 256; p++) {
+      for (let p = 0; p <= maxPaletteIndex; p++) {
         const dr = r - palette[p * 3];
         const dg = g - palette[p * 3 + 1];
         const db = b - palette[p * 3 + 2];
@@ -239,8 +270,19 @@ export function encodeAnimatedGif(
     throw new Error('At least one frame is required to encode GIF');
   }
 
-  // Build global 256-color palette from the final settled frame (contains every element!)
-  const palette = quantizeMedianCut(frames[frames.length - 1].rgba, 255);
+  // Reserve index 255 for transparent delta-skip pixels; 0 = pure white, 1..254 = adaptive palette
+  // Sample BOTH mid-animation frame(s) and final frame so alpha fades never band or snap!
+  const TRANSPARENT_IDX = 255;
+  const paletteSamples: Uint8ClampedArray[] =
+    frames.length >= 6
+      ? [
+          frames[Math.floor(frames.length * 0.25)].rgba,
+          frames[Math.floor(frames.length * 0.5)].rgba,
+          frames[frames.length - 1].rgba,
+        ]
+      : [frames[frames.length - 1].rgba];
+  const palette = quantizeMedianCut(paletteSamples, 254);
+  const sharedColorCache = new Int16Array(262144).fill(-1);
   const bytes: number[] = [];
 
   const pushStr = (s: string) => {
@@ -274,31 +316,98 @@ export function encodeAnimatedGif(
     bytes.push(0x00);
   }
 
-  // Frames
-  for (const frame of frames) {
+  // Frames with fast dirty-bounding-box + transparent-skip delta compression for silky 50fps output
+  let prevIndexed: Uint8Array | null = null;
+
+  for (let f = 0; f < frames.length; f++) {
+    const frame = frames[f];
     const delayCs = Math.max(2, Math.round(frame.delayMs / 10));
+    const currIndexed = mapFrameToPalette(frame.rgba, palette, width, sharedColorCache, 254);
 
-    // Graphic Control Extension
-    bytes.push(0x21, 0xf9, 0x04);
-    bytes.push(0x04); // disposal = 1 (do not dispose), no transparency
-    pushU16(delayCs);
-    bytes.push(0x00); // transparent color index
-    bytes.push(0x00); // terminator
+    if (f === 0 || !prevIndexed) {
+      // Frame 0: Full opaque canvas (also cleanly resets canvas on every loop restart!)
+      bytes.push(0x21, 0xf9, 0x04);
+      bytes.push(0x04); // disposal = 1 (do not dispose), transparency OFF
+      pushU16(delayCs);
+      bytes.push(0x00);
+      bytes.push(0x00);
 
-    // Image Descriptor
-    bytes.push(0x2c);
-    pushU16(0);
-    pushU16(0);
-    pushU16(width);
-    pushU16(height);
-    bytes.push(0x00); // no local color table
+      bytes.push(0x2c);
+      pushU16(0);
+      pushU16(0);
+      pushU16(width);
+      pushU16(height);
+      bytes.push(0x00);
 
-    // Image Data (LZW)
-    const indexed = mapFrameToPalette(frame.rgba, palette);
-    const lzwBlocks = lzwEncode(indexed, 8);
-    for (let i = 0; i < lzwBlocks.length; i++) {
-      bytes.push(lzwBlocks[i]);
+      const lzwBlocks = lzwEncode(currIndexed, 8);
+      for (let i = 0; i < lzwBlocks.length; i++) bytes.push(lzwBlocks[i]);
+    } else {
+      // Compute tight dirty bounding box of changed pixels vs previous frame
+      let minX = width;
+      let minY = height;
+      let maxX = -1;
+      let maxY = -1;
+
+      for (let y = 0; y < height; y++) {
+        const rowOff = y * width;
+        for (let x = 0; x < width; x++) {
+          const idx = rowOff + x;
+          if (currIndexed[idx] !== prevIndexed[idx]) {
+            if (x < minX) minX = x;
+            if (x > maxX) maxX = x;
+            if (y < minY) minY = y;
+            if (y > maxY) maxY = y;
+          }
+        }
+      }
+
+      let subX = 0;
+      let subY = 0;
+      let subW = 1;
+      let subH = 1;
+      let deltaBuf: Uint8Array;
+
+      if (maxX < minX || maxY < minY) {
+        // Identical frame: emit 1x1 transparent no-op pixel
+        deltaBuf = new Uint8Array([TRANSPARENT_IDX]);
+      } else {
+        subX = minX;
+        subY = minY;
+        subW = maxX - minX + 1;
+        subH = maxY - minY + 1;
+        deltaBuf = new Uint8Array(subW * subH);
+
+        for (let dy = 0; dy < subH; dy++) {
+          const srcRow = (subY + dy) * width + subX;
+          const dstRow = dy * subW;
+          for (let dx = 0; dx < subW; dx++) {
+            const p = srcRow + dx;
+            deltaBuf[dstRow + dx] =
+              currIndexed[p] === prevIndexed[p] ? TRANSPARENT_IDX : currIndexed[p];
+          }
+        }
+      }
+
+      // Graphic Control Extension with Transparency ON (index 255 = unchanged pixel)
+      bytes.push(0x21, 0xf9, 0x04);
+      bytes.push(0x05); // disposal = 1 (do not dispose) + transparent color flag (1)
+      pushU16(delayCs);
+      bytes.push(TRANSPARENT_IDX);
+      bytes.push(0x00);
+
+      // Sub-rect Image Descriptor
+      bytes.push(0x2c);
+      pushU16(subX);
+      pushU16(subY);
+      pushU16(subW);
+      pushU16(subH);
+      bytes.push(0x00);
+
+      const lzwBlocks = lzwEncode(deltaBuf, 8);
+      for (let i = 0; i < lzwBlocks.length; i++) bytes.push(lzwBlocks[i]);
     }
+
+    prevIndexed = currIndexed;
   }
 
   // Trailer

@@ -145,9 +145,6 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
       config.phone
         ? `<a href="tel:${escapeHtml(config.phone.replace(/\s+/g, ''))}" style="display:inline-block;margin-right:16px;margin-bottom:4px;color:#111827;font-size:12px;font-weight:500;text-decoration:none;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:9999px;background:#8CE09B;color:#111827;margin-right:6px;font-size:11px;">&#9742;</span>${escapeHtml(config.phone)}</a>`
         : '',
-      config.website
-        ? `<a href="${escapeHtml(normalizeUrl(config.website))}" target="_blank" rel="noopener noreferrer" style="display:inline-block;margin-right:16px;margin-bottom:4px;color:#111827;font-size:12px;font-weight:500;text-decoration:none;"><span style="display:inline-block;width:22px;height:22px;line-height:22px;text-align:center;border-radius:9999px;background:#8CE09B;color:#111827;margin-right:6px;font-size:11px;">&#127760;</span>${escapeHtml(config.website)}</a>`
-        : '',
     ]
       .filter(Boolean)
       .join('');
@@ -322,7 +319,6 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
       <div style="font-size:12.5px;color:#374151;line-height:1.55;">
         ${config.phone ? `<div style="animation:msLn .44s cubic-bezier(.16,1,.3,1) .54s 1 both;"><a href="tel:${escapeHtml(config.phone.replace(/\s+/g, ''))}" style="color:#374151;text-decoration:none;">${escapeHtml(config.phone)}</a></div>` : ''}
         ${config.email ? `<div style="animation:msLn .44s cubic-bezier(.16,1,.3,1) .64s 1 both;"><a href="mailto:${escapeHtml(config.email)}" style="color:#374151;text-decoration:none;">${escapeHtml(config.email)}</a></div>` : ''}
-        ${config.website ? `<div style="animation:msLn .44s cubic-bezier(.16,1,.3,1) .74s 1 both;"><a href="${escapeHtml(normalizeUrl(config.website))}" target="_blank" style="color:#374151;text-decoration:none;">${escapeHtml(config.website)}</a></div>` : ''}
       </div>
       ${footerSocialsHtml}
       ${customLinksHtml}
@@ -484,7 +480,46 @@ export function generateEmailSignatureHtml(config: SignatureConfig): string {
     </td>
   </tr>
   ${bannerHtml}
+  ${
+    config.showFooter && (config.footerText || '').trim()
+      ? `<tr>
+    <td colspan="2" style="padding-top:10px;">
+      ${
+        (config.footerUrl || '').trim()
+          ? `<a href="${escapeHtml(
+              /^https?:\/\//i.test((config.footerUrl || '').trim())
+                ? (config.footerUrl || '').trim()
+                : `https://${(config.footerUrl || '').trim()}`
+            )}" target="_blank" rel="noopener noreferrer" style="display:block;padding:10px 14px;border-radius:10px;background:${escapeHtml(config.footerBgColor || '#0F172A')};color:${escapeHtml(config.footerTextColor || '#FFFFFF')};font-size:12px;font-weight:600;text-align:center;text-decoration:none;">${escapeHtml((config.footerText || '').trim())}</a>`
+          : `<div style="padding:10px 14px;border-radius:10px;background:${escapeHtml(config.footerBgColor || '#0F172A')};color:${escapeHtml(config.footerTextColor || '#FFFFFF')};font-size:12px;font-weight:600;text-align:center;">${escapeHtml((config.footerText || '').trim())}</div>`
+      }
+    </td>
+  </tr>`
+      : ''
+  }
   ${disclaimerHtml}
+  ${
+    config.showPoweredBy !== false
+      ? `<tr>
+    <td colspan="2" style="padding-top:10px;">
+      <table cellpadding="0" cellspacing="0" border="0" width="100%" bgcolor="#F8FAFC" style="border-collapse:separate;border-spacing:0;width:100%;background:#F8FAFC;border:1px solid #E5E7EB;border-radius:10px;">
+        <tr>
+          <td valign="middle" style="padding:7px 12px;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:11px;color:#64748B;">
+            <span style="display:inline-block;width:16px;height:16px;line-height:16px;text-align:center;border-radius:9999px;background:#0000FF;color:#FFFFFF;font-size:10px;font-weight:700;vertical-align:middle;margin-right:6px;">✦</span><span style="vertical-align:middle;">Powered by <strong style="color:#0F172A;font-weight:800;">CustomEsign</strong></span>
+          </td>
+          <td valign="middle" align="right" style="padding:6px 10px;">
+            <a href="${escapeHtml(
+              typeof window !== 'undefined'
+                ? `${window.location.origin}${window.location.pathname}#signup`
+                : 'https://customesignature.com/#signup'
+            )}" target="_blank" rel="noopener noreferrer" style="display:inline-block;padding:5px 11px;border-radius:9999px;background:#0000FF;color:#FFFFFF;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;font-size:10.5px;font-weight:700;text-decoration:none;white-space:nowrap;">Try Now &rarr;</a>
+          </td>
+        </tr>
+      </table>
+    </td>
+  </tr>`
+      : ''
+  }
 </table>`;
 }
 

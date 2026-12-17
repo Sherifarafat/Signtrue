@@ -47,6 +47,9 @@ export type TemplateId =
   | 'minimal-verified'
   | 'editorial-mono'
   | 'fintech-pill'
+  | 'sovereign-ministry'
+  | 'editorial-studio'
+  | 'swiss-grotesk'
   | 'executive'
   | 'creative-card'
   | 'minimal-editorial'
@@ -61,6 +64,16 @@ export type SocialAnimation = 'none' | 'wave' | 'pop' | 'glow' | 'slide';
 export type IconColorMode = 'brand' | 'black' | 'custom';
 
 export type CtaAnimation = 'none' | 'shimmer' | 'pulse';
+
+export type FooterAnimation = 'none' | 'slide' | 'shimmer' | 'marquee' | 'pulse' | 'typewriter';
+
+export type TemplateAnimation =
+  | 'editorial'
+  | 'cinematic'
+  | 'slide-cascade'
+  | 'elastic-pop'
+  | 'minimal-fade'
+  | 'none';
 
 export type AvatarShape = 'circle' | 'rounded' | 'square';
 
@@ -136,6 +149,18 @@ export interface SignatureConfig {
   showDivider: boolean;
   showDisclaimer: boolean;
   disclaimerText: string;
+  // Customizable animated footer bar
+  showFooter?: boolean;
+  footerText?: string;
+  footerUrl?: string;
+  footerBgColor?: string;
+  footerTextColor?: string;
+  footerAnimation?: FooterAnimation;
+  templateAnimation?: TemplateAnimation;
+  animationHoldMs?: number;
+  cardBgColor?: string;
+  cardTextColor?: string;
+  showPoweredBy?: boolean;
   // Metadata for dashboard
   status?: 'active' | 'draft';
   updatedAt?: string;
